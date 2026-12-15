@@ -1,5 +1,14 @@
+
 {
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://safar-backend-yzu8.onrender.com/api/:path*"
+    },
+    {
+      "source": "/socket.io/:path*",
+      "destination": "https://safar-backend-yzu8.onrender.com/socket.io/:path*"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"
