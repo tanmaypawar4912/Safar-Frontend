@@ -1,0 +1,234 @@
+/*
+ * Safar global viewport and scroll behavior.
+ *
+ * Goals:
+ * - Hide visible browser/element scrollbars without disabling scrolling.
+ * - Keep Customer, Driver and Admin workspaces inside the viewport.
+ * - Scroll long dashboard content inside the main content region, not the page.
+ * - Keep public/auth pages naturally scrollable on short screens and mobile.
+ * - Preserve horizontal scrolling for wide tables and touch devices.
+ */
+
+/* Scrollbar visibility: scrolling remains enabled by wheel, keyboard and touch. */
+html,
+body,
+#root,
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+#root::-webkit-scrollbar,
+*::-webkit-scrollbar,
+*::-webkit-scrollbar-corner {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}
+
+html {
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+/*
+ * Workspace shell: one viewport-height application frame.
+ * The sidebar and header stay in place while .lgs-content owns vertical scroll.
+ */
+.lg-workspace-shell.lgs-shell {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0 !important;
+  max-height: 100dvh;
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr) !important;
+  overscroll-behavior: none;
+}
+
+.lg-workspace-shell.lgs-shell > .lgs {
+  min-height: 0;
+  height: 100vh;
+  height: 100dvh;
+  align-self: stretch;
+  overflow: hidden;
+}
+
+.lg-workspace-shell.lgs-shell > .lgs-main,
+.lg-workspace-shell.lgs-shell > .lg-workspace-main {
+  display: grid !important;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.lg-workspace-shell.lgs-shell .lgt {
+  position: relative;
+  top: auto;
+  z-index: 30;
+  flex: none;
+  min-width: 0;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-content,
+.lg-workspace-shell.lgs-shell .lg-workspace-content {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-content::-webkit-scrollbar,
+.lg-workspace-shell.lgs-shell .lg-workspace-content::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Desktop: fixed sidebar + fixed top bar + independently scrolling workspace. */
+@media (min-width: 1024px) {
+  .lg-workspace-shell.lgs-shell {
+    display: grid !important;
+    grid-template-columns: 76px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) !important;
+    align-items: stretch;
+  }
+
+  .lg-workspace-shell.lgs-shell.is-sidebar-expanded {
+    grid-template-columns: 236px minmax(0, 1fr);
+  }
+
+  .lg-workspace-shell.lgs-shell > .lgs {
+    position: sticky;
+    top: 0;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .lg-workspace-shell.lgs-shell > .lgs-main,
+  .lg-workspace-shell.lgs-shell > .lg-workspace-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .lg-workspace-shell.lgs-shell .lgs-content,
+  .lg-workspace-shell.lgs-shell .lg-workspace-content {
+    padding-bottom: 0 !important;
+  }
+}
+
+/* Mobile/tablet: keep bottom navigation fixed; scroll the content above it. */
+@media (max-width: 1023.98px) {
+  .lg-workspace-shell.lgs-shell {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) !important;
+    align-items: stretch;
+  }
+
+  .lg-workspace-shell.lgs-shell > .lgs {
+    display: none !important;
+  }
+
+  .lg-workspace-shell.lgs-shell > .lgs-main,
+  .lg-workspace-shell.lgs-shell > .lg-workspace-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .lg-workspace-shell.lgs-shell .lgt {
+    min-height: 58px;
+  }
+
+  .lg-workspace-shell.lgs-shell .lgs-content,
+  .lg-workspace-shell.lgs-shell .lg-workspace-content {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important;
+    scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav,
+  .lg-workspace-shell.lgs-shell .lgm {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+  }
+
+  .lg-workspace-shell.lgs-shell .lgm-sheet {
+    max-height: calc(100dvh - 92px - env(safe-area-inset-bottom));
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Keep horizontal scrolling available for wide tables on touch screens. */
+.lg-table-scroll,
+.lg-data-table-wrap,
+.lgs-content :is(.overflow-x-auto, .lgp-table-wrap),
+.lgs-content [class*="overflow-x-auto"] {
+  max-width: 100%;
+  overflow-x: auto !important;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Public and authentication pages retain natural document scrolling. */
+.lgx,
+.lgl,
+.lg-auth-screen,
+.safar-policy {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Avoid scroll chaining from modal/drawer surfaces to the document. */
+.lgm-sheet,
+.safar-menu,
+[role="dialog"] {
+  overscroll-behavior: contain;
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .lg-workspace-shell.lgs-shell,
+  .lg-workspace-shell.lgs-shell * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

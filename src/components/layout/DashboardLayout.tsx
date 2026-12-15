@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import LogiGoLogo from "../brand/LogiGoLogo";
 import { useAuth } from "../../context/AuthContext";
+import "./DashboardLayout.premium.css";
 
 type WorkspaceRole = "customer" | "driver" | "admin";
 

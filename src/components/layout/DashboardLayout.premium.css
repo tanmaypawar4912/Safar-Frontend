@@ -1,0 +1,388 @@
+/*
+ * Safar premium workspace navigation polish.
+ * Additive styles only: existing routes, role checks, hover expansion,
+ * bottom navigation and mobile sheet behaviour remain owned by DashboardLayout.
+ */
+
+:root {
+  --safar-sidebar-bg-top: #102039;
+  --safar-sidebar-bg-bottom: #091321;
+  --safar-sidebar-border: rgba(190, 205, 220, 0.16);
+  --safar-sidebar-text: #d4deea;
+  --safar-sidebar-muted: #98a9ba;
+  --safar-sidebar-accent: #a44229;
+  --safar-sidebar-accent-light: #c56a4b;
+  --safar-sidebar-focus: #ffad83;
+}
+
+/* Sidebar surface and brand separation */
+.lg-workspace-shell.lgs-shell > .lgs {
+  background: linear-gradient(
+    180deg,
+    var(--safar-sidebar-bg-top) 0%,
+    var(--safar-sidebar-bg-bottom) 100%
+  );
+  border-right: 1px solid var(--safar-sidebar-border);
+  box-shadow: 10px 0 34px rgba(7, 17, 30, 0.16);
+  isolation: isolate;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-brand {
+  position: relative;
+  border-bottom: 1px solid var(--safar-sidebar-border);
+}
+
+.lg-workspace-shell.lgs-shell .lgs-role {
+  color: #b9c8d7;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Main navigation: outlined cards with compact icon tiles */
+.lg-workspace-shell.lgs-shell .lgs-nav {
+  gap: 8px !important;
+  padding: 4px 2px 8px !important;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link {
+  position: relative;
+  min-height: 48px;
+  border: 1px solid rgba(190, 205, 220, 0.13);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--safar-sidebar-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  text-decoration: none;
+  transform: translateZ(0);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link > svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  padding: 8px;
+  box-sizing: border-box;
+  border: 1px solid rgba(193, 207, 221, 0.12);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.065);
+  color: #c8d5e1;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link > span {
+  color: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link:hover {
+  border-color: rgba(238, 160, 126, 0.52);
+  background: linear-gradient(
+    105deg,
+    rgba(164, 66, 41, 0.22),
+    rgba(255, 255, 255, 0.055)
+  );
+  color: #fff;
+  box-shadow:
+    0 7px 18px rgba(3, 10, 19, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transform: translateY(-1px);
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link:hover > svg {
+  border-color: rgba(255, 188, 157, 0.4);
+  background: rgba(164, 66, 41, 0.34);
+  color: #ffd8c6;
+  transform: scale(1.035);
+}
+
+/* Active page: filled terracotta card, outlined edge and a slim indicator */
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link.is-active {
+  border-color: rgba(255, 178, 145, 0.76);
+  background: linear-gradient(115deg, #ad4b30 0%, #963b25 100%);
+  color: #fff;
+  box-shadow:
+    0 8px 20px rgba(120, 43, 25, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.17);
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link.is-active::before {
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: #ffe2d2;
+  content: "";
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link.is-active > svg {
+  border-color: rgba(255, 236, 226, 0.28);
+  background: rgba(77, 24, 14, 0.2);
+  color: #fff;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link.is-active > span {
+  color: #fff;
+  font-weight: 750;
+}
+
+/* Keep icon-only collapsed mode visually balanced */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .lg-workspace-shell.lgs-shell:not(.is-sidebar-expanded) .lgs-nav > .lgs-link {
+    width: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 14px;
+  }
+
+  .lg-workspace-shell.lgs-shell:not(.is-sidebar-expanded) .lgs-nav > .lgs-link > svg {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .lg-workspace-shell.lgs-shell.is-sidebar-expanded .lgs-nav > .lgs-link {
+    min-height: 48px;
+    border-radius: 12px;
+    padding-left: 9px;
+  }
+}
+
+/* Footer actions receive the same visual language without looking primary */
+.lg-workspace-shell.lgs-shell .lgs-foot {
+  border-top: 1px solid var(--safar-sidebar-border);
+  padding-top: 14px;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-foot > .lgs-link {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--safar-sidebar-muted);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-foot > .lgs-link:hover {
+  border-color: rgba(190, 205, 220, 0.16);
+  background: rgba(255, 255, 255, 0.055);
+  color: #fff;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-foot > .lgs-logout {
+  color: #ff9b9b;
+}
+
+.lg-workspace-shell.lgs-shell .lgs-foot > .lgs-logout:hover {
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(153, 27, 27, 0.2);
+  color: #ffd0d0;
+}
+
+/* Keyboard users get a clear, high-contrast focus ring */
+.lg-workspace-shell.lgs-shell .lgs-link:focus-visible,
+.lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-item:focus-visible,
+.lg-workspace-shell.lgs-shell .lgm-sheet button:focus-visible {
+  outline: 2px solid var(--safar-sidebar-focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 4px rgba(255, 173, 131, 0.15);
+}
+
+/* Mobile bottom navigation sits beside the workspace shell in the React tree. */
+.lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav {
+  border-top: 1px solid rgba(190, 205, 220, 0.16);
+  background: rgba(9, 19, 33, 0.97);
+  box-shadow: 0 -8px 28px rgba(3, 10, 19, 0.16);
+  backdrop-filter: blur(14px);
+}
+
+/* Mobile bottom navigation: framed floating tabs */
+.lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-grid {
+  gap: 6px;
+  padding: 7px 9px calc(7px + env(safe-area-inset-bottom));
+}
+
+.lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-item {
+  min-width: 0;
+  min-height: 52px;
+  border: 1px solid transparent;
+  border-radius: 13px;
+  background: transparent;
+  color: #aebdcb;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease;
+}
+
+.lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-item > svg {
+  width: 20px;
+  height: 20px;
+  transition: transform 180ms ease;
+}
+
+.lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-item.is-active {
+  border-color: rgba(255, 178, 145, 0.54);
+  background: linear-gradient(145deg, #ad4b30, #913a25);
+  color: #fff;
+  box-shadow: 0 5px 16px rgba(120, 43, 25, 0.2);
+}
+
+.lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-item.is-active > svg {
+  transform: translateY(-1px);
+}
+
+/* Mobile More sheet and backdrop */
+.lg-workspace-shell.lgs-shell .lgm-backdrop,
+.lg-workspace-shell.lgs-shell .lgm-backdrop {
+  background: rgba(4, 11, 20, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet,
+.lg-workspace-shell.lgs-shell .lgm-sheet {
+  border: 1px solid rgba(190, 205, 220, 0.18);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(180deg, #13243a 0%, #091321 100%);
+  box-shadow: 0 -18px 48px rgba(3, 10, 19, 0.35);
+  color: #fff;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-head,
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-head {
+  border-bottom: 1px solid var(--safar-sidebar-border);
+  color: #fff;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-head p {
+  color: #fff;
+  font-weight: 750;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-head small {
+  color: #aebdcb;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 14px 14px 10px;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-links > .lgs-link {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  justify-content: flex-start;
+  gap: 9px;
+  margin: 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(190, 205, 220, 0.15);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  color: #d4deea;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-links > .lgs-link > svg {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 7px;
+  border: 1px solid rgba(190, 205, 220, 0.14);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.065);
+  box-sizing: border-box;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-links > .lgs-link > span {
+  width: auto;
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 1;
+  visibility: visible;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-links > .lgs-link.is-active {
+  border-color: rgba(255, 178, 145, 0.7);
+  background: linear-gradient(115deg, #ad4b30, #963b25);
+  color: #fff;
+}
+
+.lg-workspace-shell.lgs-shell .lgm-sheet .lgm-logout {
+  display: flex;
+  width: calc(100% - 28px);
+  min-height: 46px;
+  margin: 4px 14px 0;
+  padding: 0 12px;
+  border: 1px solid rgba(248, 113, 113, 0.28);
+  border-radius: 12px;
+  background: rgba(153, 27, 27, 0.16);
+  color: #ffaaaa;
+}
+
+/* Medium-width devices keep the expanded touch-friendly rail */
+@media (min-width: 1024px) and (hover: none),
+       (min-width: 1024px) and (pointer: coarse) {
+  .lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link {
+    min-height: 48px;
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 1023px) {
+  .lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-links > .lgs-link {
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 360px) {
+  .lg-workspace-shell.lgs-shell .lgm-sheet .lgm-sheet-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (hover: none) {
+  .lg-workspace-shell.lgs-shell .lgs-nav > .lgs-link:hover,
+  .lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-item:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-workspace-shell.lgs-shell .lgs-link,
+  .lg-workspace-shell.lgs-shell .lgs-link > svg,
+  .lg-workspace-shell.lgs-shell .lgm-item,
+  .lg-workspace-shell.lgs-shell .lg-workspace-mobile-nav .lgm-item > svg {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
