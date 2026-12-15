@@ -54,9 +54,7 @@ interface HistoryEvent {
 }
 
 interface BookingHistoryDetails extends CompletedJob {
-  // Reuse the parent's exact payment types to keep API values consistent.
-  paymentMethod?: CompletedJob["paymentMethod"];
-  paymentStatus?: CompletedJob["paymentStatus"];
+  paymentStatus?: string;
   statusHistory?: HistoryEvent[];
   financialSnapshot?: {
     calculationStatus?: string;
