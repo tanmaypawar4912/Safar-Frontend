@@ -54,7 +54,6 @@ interface HistoryEvent {
 }
 
 interface BookingHistoryDetails extends CompletedJob {
-  paymentMethod?: string;
   paymentStatus?: string;
   statusHistory?: HistoryEvent[];
   financialSnapshot?: {
