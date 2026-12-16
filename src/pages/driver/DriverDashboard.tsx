@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
+import { useAuth } from "../../context/AuthContext";
 import { isAxiosError } from "axios";
 import {
   Activity,
@@ -24,6 +25,7 @@ import {
   formatDriverPrice,
   type DriverJob,
 } from "../../hooks/useDriverJobs";
+import DriverOfferNotification from "../../components/driver/DriverOfferNotification";
 
 type Availability = "offline" | "online" | "busy";
 type ApprovalStatus = "pending" | "approved" | "rejected" | "suspended";
@@ -68,6 +70,7 @@ function dateOf(value?: string) {
 }
 
 export default function DriverDashboard() {
+  const { user } = useAuth();
   const {
     jobs,
     offers,
@@ -257,6 +260,9 @@ export default function DriverDashboard() {
 
   return (
     <main className="lgp">
+      {user?.role === "driver" && user.id && (
+        <DriverOfferNotification key={user.id} offers={offers} />
+      )}
       <header className="lgp-head lgp-head-split">
         <div>
           <h1>Welcome, Driver! <span aria-hidden="true">🚚</span></h1>

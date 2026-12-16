@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { Link, useNavigate } from "react-router";
 import {
@@ -212,6 +212,25 @@ const fieldClass =
 const cardClass =
   "rounded-3xl border border-slate-200 bg-white shadow-[0_10px_35px_rgba(15,23,42,0.045)]";
 
+function EstimateFareCard({ estimate }: { estimate: FareEstimate }) {
+  return (
+    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+      <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-emerald-800">Estimated fare</p>
+      <p className="mt-1 text-3xl font-black tracking-tight text-slate-950">{formatPrice(estimate.fare.estimatedFare)}</p>
+      <p className="mt-1 text-xs leading-5 text-slate-600">Estimate only. The server recalculates and locks the amount before checkout; an online booking is created only after payment capture is verified.</p>
+      <div className="mt-4 space-y-2 border-t border-emerald-200 pt-3 text-xs">
+        <div className="flex justify-between gap-3"><span className="text-slate-600">Route distance</span><strong>{estimate.route.distanceKm.toLocaleString("en-IN")} km</strong></div>
+        <div className="flex justify-between gap-3"><span className="text-slate-600">Approx. driving time</span><strong>{estimate.route.durationMinutes} min</strong></div>
+        <div className="flex justify-between gap-3"><span className="text-slate-600">Base fare</span><strong>{formatPrice(estimate.fare.baseFare)}</strong></div>
+        <div className="flex justify-between gap-3"><span className="text-slate-600">Distance charge</span><strong>{formatPrice(estimate.fare.distanceCharge)}</strong></div>
+        <div className="flex justify-between gap-3"><span className="text-slate-600">Weight charge</span><strong>{formatPrice(estimate.fare.weightCharge)}</strong></div>
+        <div className="flex justify-between gap-3"><span className="text-slate-600">Service fee</span><strong>{formatPrice(estimate.fare.serviceFee)}</strong></div>
+        {estimate.fare.minimumFare > estimate.fare.subtotal && <div className="flex justify-between gap-3 border-t border-emerald-200 pt-2"><span className="text-slate-600">Minimum fare adjustment</span><strong>{formatPrice(estimate.fare.minimumFare - estimate.fare.subtotal)}</strong></div>}
+      </div>
+    </div>
+  );
+}
+
 function PublicBooking() {
   const navigate = useNavigate();
   const { user, isLoading: authLoading } = useAuth();
@@ -231,6 +250,7 @@ function PublicBooking() {
   const [isLoadingVehicles, setIsLoadingVehicles] = useState(true);
   const [vehicleError, setVehicleError] = useState("");
   const [estimate, setEstimate] = useState<FareEstimate | null>(null);
+  const estimateDialogRef = useRef<HTMLDialogElement>(null);
   const [availability, setAvailability] = useState<VehicleAvailability | null>(null);
   const [estimateError, setEstimateError] = useState("");
   const [availabilityError, setAvailabilityError] = useState("");
@@ -250,6 +270,14 @@ function PublicBooking() {
     checkoutIntentId: string;
     payment: RazorpayCheckoutResponse;
   } | null>(null);
+
+  // Open the result card only when a successful estimate is received.
+  useEffect(() => {
+    const dialog = estimateDialogRef.current;
+    if (!dialog) return;
+    if (estimate && !dialog.open) dialog.showModal();
+    if (!estimate && dialog.open) dialog.close();
+  }, [estimate]);
 
   useEffect(() => {
     let active = true;
@@ -578,8 +606,8 @@ function PublicBooking() {
             )}
       </PublicHeader>
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-7 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-        <section className="lgx-hero relative overflow-hidden rounded-[28px] bg-[#10213a] px-5 py-7 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-9 lg:px-10">
+      <main className="mx-auto w-full max-w-7xl px-4 py-7 max-md:flex max-md:flex-col max-md:gap-6 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
+        <section className="lgx-hero relative overflow-hidden max-md:order-3 rounded-[28px] bg-[#10213a] px-5 py-7 text-white shadow-xl shadow-slate-900/10 sm:px-8 sm:py-9 lg:px-10">
           <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full border border-white/10" />
           <div aria-hidden="true" className="pointer-events-none absolute -right-5 -top-8 h-52 w-52 rounded-full bg-orange-500/10 blur-3xl" />
           <div className="relative max-w-3xl">
@@ -594,10 +622,10 @@ function PublicBooking() {
           </div>
         </section>
 
-        {notice && <div role="status" className="mt-5 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">{notice}</div>}
+        {notice && <div role="status" className="mt-5 max-md:order-1 max-md:mt-0 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm leading-6 text-blue-900">{notice}</div>}
 
-        <div className="mt-7 grid min-w-0 gap-6 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-start lg:gap-8">
-          <div className="order-2 min-w-0 space-y-6 lg:order-2">
+        <div className="mt-7 grid min-w-0 gap-6 max-md:order-2 max-md:mt-0 lg:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] lg:items-start lg:gap-8">
+          <div className="order-2 min-w-0 space-y-6 max-md:order-1 lg:order-2">
             <section className={`${cardClass} p-5 sm:p-7`}>
               <div className="flex items-start gap-3">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><MapPin className="h-5 w-5" /></span>
@@ -685,7 +713,7 @@ function PublicBooking() {
             </section>
           </div>
 
-          <aside className="order-1 min-w-0 space-y-5 lg:sticky lg:top-6 lg:order-1">
+          <aside className="order-1 min-w-0 space-y-5 max-md:order-2 lg:sticky lg:top-6 lg:order-1">
             <section className={`${cardClass} overflow-hidden`}>
               <div className="border-b border-slate-100 bg-gradient-to-r from-orange-50 to-white p-5 sm:p-6">
                 <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-md shadow-orange-500/20"><Package className="h-5 w-5" /></span><div><h2 className="text-lg font-black tracking-tight">Booking summary</h2><p className="mt-0.5 text-xs text-slate-500">Review before confirmation</p></div></div>
@@ -698,20 +726,7 @@ function PublicBooking() {
                 </div>
                 <div className="rounded-xl bg-slate-50 p-3 text-sm"><div className="flex items-center justify-between gap-3"><span className="text-slate-500">Selected vehicle</span><span className="text-right font-bold text-slate-800">{selectedVehicle?.name ?? "Not selected"}</span></div><div className="mt-2 flex items-center justify-between gap-3"><span className="text-slate-500">Load weight</span><span className="font-bold text-slate-800">{validWeight ? `${parsedWeight.toLocaleString("en-IN")} kg` : "Check weight"}</span></div>{packageDescription.trim() && <div className="mt-2 border-t border-slate-200 pt-2"><p className="text-xs text-slate-500">Cargo</p><p className="mt-1 break-words font-semibold text-slate-700">{packageDescription.trim()}</p></div>}</div>
 
-                {estimate && <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-                  <p className="text-xs font-extrabold uppercase tracking-[0.12em] text-emerald-800">Estimated fare</p>
-                  <p className="mt-1 text-3xl font-black tracking-tight text-slate-950">{formatPrice(estimate.fare.estimatedFare)}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-600">Estimate only. The server recalculates and locks the amount before checkout; an online booking is created only after payment capture is verified.</p>
-                  <div className="mt-4 space-y-2 border-t border-emerald-200 pt-3 text-xs">
-                    <div className="flex justify-between gap-3"><span className="text-slate-600">Route distance</span><strong>{estimate.route.distanceKm.toLocaleString("en-IN")} km</strong></div>
-                    <div className="flex justify-between gap-3"><span className="text-slate-600">Approx. driving time</span><strong>{estimate.route.durationMinutes} min</strong></div>
-                    <div className="flex justify-between gap-3"><span className="text-slate-600">Base fare</span><strong>{formatPrice(estimate.fare.baseFare)}</strong></div>
-                    <div className="flex justify-between gap-3"><span className="text-slate-600">Distance charge</span><strong>{formatPrice(estimate.fare.distanceCharge)}</strong></div>
-                    <div className="flex justify-between gap-3"><span className="text-slate-600">Weight charge</span><strong>{formatPrice(estimate.fare.weightCharge)}</strong></div>
-                    <div className="flex justify-between gap-3"><span className="text-slate-600">Service fee</span><strong>{formatPrice(estimate.fare.serviceFee)}</strong></div>
-                    {estimate.fare.minimumFare > estimate.fare.subtotal && <div className="flex justify-between gap-3 border-t border-emerald-200 pt-2"><span className="text-slate-600">Minimum fare adjustment</span><strong>{formatPrice(estimate.fare.minimumFare - estimate.fare.subtotal)}</strong></div>}
-                  </div>
-                </div>}
+                {estimate && <EstimateFareCard estimate={estimate} />}
 
                 {availability && <div className={`rounded-2xl border p-4 ${availability.eligibleDriverCount > 0 ? "border-emerald-200 bg-emerald-50/70" : "border-amber-200 bg-amber-50/80"}`}>
                   <div className="flex items-start gap-2.5"><span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${availability.eligibleDriverCount > 0 ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{availability.eligibleDriverCount > 0 ? <CheckCircle2 className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}</span><div className="min-w-0"><p className="text-sm font-extrabold text-slate-900">{availability.eligibleDriverCount > 0 ? `${availability.eligibleDriverCount} eligible online driver${availability.eligibleDriverCount === 1 ? "" : "s"}` : "No eligible online driver right now"}</p><p className="mt-1 text-xs leading-5 text-slate-600">{availability.message}</p></div></div>
@@ -751,6 +766,29 @@ function PublicBooking() {
           </aside>
         </div>
       </main>
+
+      <dialog
+        ref={estimateDialogRef}
+        aria-labelledby="estimate-result-title"
+        className="fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-3xl border border-[#ddcfb7] bg-[#faf5e9] p-5 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 sm:p-6"
+      >
+        {estimate && (
+          <div className="space-y-4">
+            <div>
+              <h2 id="estimate-result-title" className="text-xl font-black tracking-tight">Your fare estimate</h2>
+              <p className="mt-1 text-sm text-slate-600">{estimate.vehicle.name} · {estimate.package.weightKg} kg</p>
+            </div>
+            <EstimateFareCard estimate={estimate} />
+            <button
+              type="button"
+              onClick={() => estimateDialogRef.current?.close()}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#10213a] px-4 py-3.5 text-sm font-extrabold text-white transition hover:bg-[#172d4d]"
+            >
+              Continue <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+      </dialog>
 
       <PublicFooter note="Clear estimates. Explicit driver acceptance." />
     </div>

@@ -117,7 +117,7 @@ function Business() {
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 left-[22%] h-80 w-80 rounded-full bg-orange-500/15 blur-3xl" />
 
           <div className="relative mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.96fr)] lg:items-start lg:gap-10 lg:px-8 lg:py-12">
-            <div className="min-w-0 lg:sticky lg:top-8">
+            <div className="min-w-0 max-md:order-2 lg:sticky lg:top-8">
               <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-orange-200"><Building2 size={14} /> LogiGo for business</span>
               <h1 className="mt-5 max-w-2xl text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">Make business deliveries <span className="text-orange-300">simpler.</span></h1>
               <p className="mt-5 max-w-xl text-sm leading-7 text-slate-200 sm:text-base sm:leading-8">Tell us how your business moves goods. Share your delivery needs and request a conversation about a logistics setup that fits your operations.</p>
@@ -151,7 +151,7 @@ function Business() {
               </div>
             </div>
 
-            <section id="business-enquiry-form" aria-labelledby="business-form-title" className="min-w-0 scroll-mt-6 rounded-3xl border border-white/70 bg-[#fffdf8] p-5 text-slate-900 shadow-2xl shadow-slate-950/25 sm:p-7 lg:p-8">
+            <section id="business-enquiry-form" aria-labelledby="business-form-title" className="min-w-0 max-md:order-1 scroll-mt-6 rounded-3xl border border-white/70 bg-[#fffdf8] p-5 text-slate-900 shadow-2xl shadow-slate-950/25 sm:p-7 lg:p-8">
               {success ? (
                 <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
                   <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={32} /></span>
