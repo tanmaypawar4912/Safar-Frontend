@@ -251,6 +251,7 @@ function PublicBooking() {
   const [vehicleError, setVehicleError] = useState("");
   const [estimate, setEstimate] = useState<FareEstimate | null>(null);
   const estimateDialogRef = useRef<HTMLDialogElement>(null);
+  const bookingActionRef = useRef<HTMLButtonElement>(null);
   const [availability, setAvailability] = useState<VehicleAvailability | null>(null);
   const [estimateError, setEstimateError] = useState("");
   const [availabilityError, setAvailabilityError] = useState("");
@@ -442,6 +443,25 @@ function PublicBooking() {
     }
   }
 
+  function continueFromEstimate() {
+    estimateDialogRef.current?.close();
+
+    // On mobile the form appears before the booking summary. Move the user
+    // to the existing next-step button after the modal restores focus.
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      window.requestAnimationFrame(() => {
+        const action = bookingActionRef.current;
+        if (!action) return;
+        if (!action.disabled) action.focus({ preventScroll: true });
+        action.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+          block: "center",
+          inline: "nearest",
+        });
+      });
+    }
+  }
+
   async function handleConfirmBooking() {
     if (!estimate || isCreatingBooking || authLoading) return;
     if (pendingCheckoutVerification) {
@@ -449,14 +469,11 @@ function PublicBooking() {
       return;
     }
 
-    if (!user) {
+    // Guests and non-customer accounts can proceed to customer sign-in.
+    // The customer role is still required before any booking/payment API call.
+    if (user?.role !== "customer") {
       saveDraft(draft);
       navigate("/login", { state: { from: "/book" } });
-      return;
-    }
-
-    if (user.role !== "customer") {
-      setBookingError("Bookings can only be created from a customer account. Sign in with a customer account to continue.");
       return;
     }
 
@@ -754,7 +771,7 @@ function PublicBooking() {
                 {bookingError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-800">{bookingError}</p>}
                 {pendingCheckoutVerification && <button type="button" onClick={() => void retryOnlineCheckoutVerification()} disabled={isCreatingBooking} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-extrabold text-amber-900 disabled:opacity-50"><CreditCard className="h-4 w-4" />{isCreatingBooking ? "Verifying payment…" : "Retry payment verification"}</button>}
 
-                {estimate && <button type="button" onClick={() => void handleConfirmBooking()} disabled={isCreatingBooking || authLoading || Boolean(pendingCheckoutVerification) || (paymentMethod === "online" && !paymentSettings.onlinePaymentsEnabled) || (paymentMethod === "cash_on_delivery" && estimate.route.distanceKm > paymentSettings.codMaxDistanceKm)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#10213a] px-4 py-3.5 text-sm font-extrabold text-white transition hover:bg-[#172d4d] disabled:cursor-not-allowed disabled:bg-slate-400">
+                {estimate && <button ref={bookingActionRef} type="button" onClick={() => void handleConfirmBooking()} disabled={isCreatingBooking || authLoading || Boolean(pendingCheckoutVerification) || (user?.role === "customer" && ((paymentMethod === "online" && !paymentSettings.onlinePaymentsEnabled) || (paymentMethod === "cash_on_delivery" && estimate.route.distanceKm > paymentSettings.codMaxDistanceKm)))} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#10213a] px-4 py-3.5 text-sm font-extrabold text-white transition hover:bg-[#172d4d] disabled:cursor-not-allowed disabled:bg-slate-400">
                   {isCreatingBooking ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" /> {paymentMethod === "online" ? "Processing secure payment…" : "Creating booking…"}</> : user?.role === "customer" ? (paymentMethod === "online" ? <>Pay & place booking <CreditCard className="h-4 w-4" /></> : <>Confirm COD booking <ArrowRight className="h-4 w-4" /></>) : user ? <>Customer account required</> : <>Continue to sign in <ArrowRight className="h-4 w-4" /></>}
                 </button>}
                 {!estimate && <p className="text-xs leading-5 text-slate-500">Your estimate and live eligibility check will appear here after you calculate the fare.</p>}
@@ -781,7 +798,7 @@ function PublicBooking() {
             <EstimateFareCard estimate={estimate} />
             <button
               type="button"
-              onClick={() => estimateDialogRef.current?.close()}
+              onClick={continueFromEstimate}
               className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#10213a] px-4 py-3.5 text-sm font-extrabold text-white transition hover:bg-[#172d4d]"
             >
               Continue <ArrowRight className="h-4 w-4" />
