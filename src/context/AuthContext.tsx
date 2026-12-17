@@ -194,17 +194,37 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     };
   }, [fetchCurrentUser]);
 
+  // Check that the browser actually retained its HttpOnly session cookie.
+  // A successful login/register POST alone does not establish authorization
+  // (for example when a browser rejects cookies).
+  const confirmNewSession = async (expected: User, registration: boolean): Promise<User> => {
+    try {
+      const response = await api.get("/auth/me");
+      const verified = response.data?.user as User | undefined;
+      if (!response.data?.success || !verified || String(verified.id) !== String(expected.id)) {
+        throw new Error("Session was not established.");
+      }
+      return verified;
+    } catch {
+      requestVersionRef.current += 1;
+      currentUserRequestRef.current = null;
+      setUser(null);
+      throw new Error(registration
+        ? "Account created, but the sign-in session could not be verified. Please sign in again."
+        : "Sign-in session could not be verified. Please refresh the page and try signing in again.");
+    }
+  };
+
   const login = async (data: LoginData) => {
     const response = await api.post("/auth/login", data);
 
     if (response.data?.success && response.data?.user) {
-      // Invalidate any older /auth/me request.
+      const verified = await confirmNewSession(response.data.user, false);
       requestVersionRef.current += 1;
       currentUserRequestRef.current = null;
-
-      setUser(response.data.user);
-
+      setUser(verified);
       notifyOtherTabs();
+      return { ...response.data, user: verified };
     }
 
     return response.data;
@@ -214,12 +234,12 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     const response = await api.post("/auth/register", data);
 
     if (response.data?.success && response.data?.user) {
+      const verified = await confirmNewSession(response.data.user, true);
       requestVersionRef.current += 1;
       currentUserRequestRef.current = null;
-
-      setUser(response.data.user);
-
+      setUser(verified);
       notifyOtherTabs();
+      return { ...response.data, user: verified };
     }
 
     return response.data;

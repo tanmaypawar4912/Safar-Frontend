@@ -1,4 +1,4 @@
-import api from "./api";
+import api, { getSocketOrigin } from "./api";
 
 export type LiveTrackingPoint = {
   latitude: number;
@@ -27,6 +27,11 @@ type TrackingSocketAck = {
 
 type SocketLike = {
   connected: boolean;
+  active: boolean;
+  on(event: "disconnect", listener: (reason: string) => void): SocketLike;
+  on(event: "connect_error", listener: (error: Error) => void): SocketLike;
+  off(event: "disconnect", listener: (reason: string) => void): SocketLike;
+  off(event: "connect_error", listener: (error: Error) => void): SocketLike;
   on(event: string, listener: (payload?: TrackingSocketEvent) => void): SocketLike;
   off(event: string, listener: (payload?: TrackingSocketEvent) => void): SocketLike;
   emit(event: string, payload: unknown, acknowledge?: (response: TrackingSocketAck) => void): SocketLike;
@@ -38,6 +43,8 @@ type SocketFactory = (
   uri: string,
   options: {
     withCredentials: boolean;
+    autoConnect: boolean;
+    auth: (callback: (credentials: { ticket: string }) => void) => void;
     reconnection: boolean;
     reconnectionAttempts: number;
     reconnectionDelay: number;
@@ -56,8 +63,82 @@ const SOCKET_SCRIPT_ID = "logigo-socket-io-client";
 let socketClientScript: Promise<boolean> | null = null;
 
 function socketOrigin(): string {
-  const configuredBase = api.defaults.baseURL || window.location.origin;
-  return new URL(configuredBase, window.location.origin).origin;
+  return getSocketOrigin();
+}
+
+const socketCleanups = new WeakMap<SocketLike, () => void>();
+
+function createAuthenticatedSocket(): SocketLike {
+  if (!window.io) throw new Error("Realtime client is unavailable.");
+  let disposed = false;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryCount = 0;
+
+  const socket = window.io(socketOrigin(), {
+    withCredentials: false,
+    autoConnect: false,
+    reconnection: true,
+    reconnectionAttempts: Number.POSITIVE_INFINITY,
+    reconnectionDelay: 1000,
+    reconnectionDelayMax: 5000,
+    timeout: 10000,
+    auth: (callback) => {
+      // Never store the ticket. Request a fresh one through the authenticated
+      // REST API for every handshake; existing refresh logic handles expiry.
+      void api.post("/auth/socket-ticket").then((response) => {
+        if (!disposed) callback({ ticket: typeof response.data?.ticket === "string" ? response.data.ticket : "" });
+      }).catch(() => {
+        if (!disposed) callback({ ticket: "" });
+      });
+    },
+  });
+
+  const clearRetry = () => {
+    if (retryTimer !== undefined) clearTimeout(retryTimer);
+    retryTimer = undefined;
+  };
+  const scheduleRetry = () => {
+    if (disposed || retryTimer !== undefined || retryCount >= 5) return;
+    const delay = Math.min(30000, 5000 * 2 ** retryCount++);
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      if (!disposed && !socket.connected) socket.connect();
+    }, delay);
+  };
+  const onConnect = () => {
+    clearRetry();
+    retryCount = 0;
+  };
+  const onDisconnect = (reason: string) => {
+    if (reason === "io server disconnect") scheduleRetry();
+  };
+  const onConnectError = () => {
+    // Network failures are retried by the Socket.IO manager. A server auth
+    // rejection needs an explicit reconnect, bounded to avoid request storms.
+    if (!socket.active) scheduleRetry();
+  };
+  socket.on("connect", onConnect);
+  socket.on("disconnect", onDisconnect);
+  socket.on("connect_error", onConnectError);
+  socketCleanups.set(socket, () => {
+    disposed = true;
+    clearRetry();
+    socket.off("connect", onConnect);
+    socket.off("disconnect", onDisconnect);
+    socket.off("connect_error", onConnectError);
+    socket.disconnect();
+  });
+  return socket;
+}
+
+function disconnectAuthenticatedSocket(socket: SocketLike): void {
+  const cleanup = socketCleanups.get(socket);
+  if (cleanup) {
+    cleanup();
+    socketCleanups.delete(socket);
+  } else {
+    socket.disconnect();
+  }
 }
 
 function ensureSocketClient(): Promise<boolean> {
@@ -78,7 +159,10 @@ function ensureSocketClient(): Promise<boolean> {
       resolve(ready && Boolean(window.io));
     };
     const onLoad = () => finish(true);
-    const onError = () => finish(false);
+    const onError = () => {
+      script.remove();
+      finish(false);
+    };
 
     script.addEventListener("load", onLoad, { once: true });
     script.addEventListener("error", onError, { once: true });
@@ -127,7 +211,7 @@ export function subscribeToBookingTracking(
     socket.off("connect", onConnect);
     socket.off("tracking:location", onLocation);
     socket.off("tracking:stopped", onStopped);
-    socket.disconnect();
+    disconnectAuthenticatedSocket(socket);
     socket = null;
   };
 
@@ -150,14 +234,7 @@ export function subscribeToBookingTracking(
 
   void ensureSocketClient().then((ready) => {
     if (cancelled || !ready || !window.io) return;
-    socket = window.io(socketOrigin(), {
-      withCredentials: true,
-      reconnection: true,
-      reconnectionAttempts: Number.POSITIVE_INFINITY,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 10000,
-    });
+    socket = createAuthenticatedSocket();
     socket.on("connect", onConnect);
     socket.on("tracking:location", onLocation);
     socket.on("tracking:stopped", onStopped);
@@ -195,7 +272,7 @@ export function subscribeToDriverDispatch(
     socket.off("dispatch:offer", onOffer);
     socket.off("dispatch:offer-closed", onOfferClosed);
     socket.off("dispatch:job-updated", onJobUpdated);
-    socket.disconnect();
+    disconnectAuthenticatedSocket(socket);
     socket = null;
   };
 
@@ -230,14 +307,7 @@ export function subscribeToDriverDispatch(
   void ensureSocketClient().then((ready) => {
     if (cancelled || !ready || !window.io) return;
 
-    socket = window.io(socketOrigin(), {
-      withCredentials: true,
-      reconnection: true,
-      reconnectionAttempts: Number.POSITIVE_INFINITY,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 10000,
-    });
+    socket = createAuthenticatedSocket();
 
     socket.on("connect", onConnect);
     socket.on("dispatch:offer", onOffer);
@@ -258,14 +328,7 @@ export function subscribeToCustomerReviewReminders(onRefresh: () => void): () =>
 
   void ensureSocketClient().then((ready) => {
     if (cancelled || !ready || !window.io) return;
-    socket = window.io(socketOrigin(), {
-      withCredentials: true,
-      reconnection: true,
-      reconnectionAttempts: Number.POSITIVE_INFINITY,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 10000,
-    });
+    socket = createAuthenticatedSocket();
     socket.on("connect", onRefresh);
     socket.on("review:delivery-completed", onRefresh);
     socket.connect();
@@ -278,7 +341,7 @@ export function subscribeToCustomerReviewReminders(onRefresh: () => void): () =>
     if (!socket) return;
     socket.off("connect", onRefresh);
     socket.off("review:delivery-completed", onRefresh);
-    socket.disconnect();
+    disconnectAuthenticatedSocket(socket);
     socket = null;
   };
 }
