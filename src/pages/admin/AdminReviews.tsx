@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { isAxiosError } from "axios";
 import {
@@ -98,6 +98,8 @@ function RatingStars({ rating, size = "sm" }: { rating: number; size?: "sm" | "l
   );
 }
 
+const REVIEW_REFRESH_INTERVAL_MS = 10_000;
+
 function AdminReviews() {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,31 +107,74 @@ function AdminReviews() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>("all");
-  const [selectedReview, setSelectedReview] = useState<Review | null>(null);
+  const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
+  const selectedReview = reviews.find((review) => review._id === selectedReviewId) ?? null;
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const activeRequest = useRef<AbortController | null>(null);
+  const hasLoaded = useRef(false);
+  const permissionDenied = useRef(false);
 
-  const loadReviews = useCallback(async (manual = false) => {
-    if (manual) setRefreshing(true);
-    else setLoading(true);
-    setError("");
+  const loadReviews = useCallback(async (mode: "initial" | "manual" | "background" = "initial") => {
+    // Only the latest request may apply its results. Prevent automatic polling
+    // from overlapping a slow request or overriding a manual refresh.
+    if (mode === "background" && (activeRequest.current || permissionDenied.current)) return;
+    activeRequest.current?.abort();
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    if (mode === "manual") setRefreshing(true);
+    if (!hasLoaded.current) setLoading(true);
 
     try {
-      // Read-only admin request. Confirm this route exists in the Safar backend.
-      const response = await api.get("/reviews/admin");
+      const response = await api.get("/reviews/admin", { signal: controller.signal });
+      if (controller.signal.aborted || activeRequest.current !== controller) return;
       if (response.data?.success === false) {
         throw new Error(response.data.message || "Unable to load reviews.");
       }
       const list = response.data?.reviews ?? response.data?.data?.reviews ?? response.data?.data;
-      setReviews(Array.isArray(list) ? list : []);
+      if (!Array.isArray(list)) {
+        throw new Error("Unexpected reviews response. Please refresh and try again.");
+      }
+      setReviews(list);
+      hasLoaded.current = true;
+      permissionDenied.current = false;
+      setLastUpdated(new Date());
+      setError("");
     } catch (requestError: unknown) {
+      if (controller.signal.aborted || activeRequest.current !== controller) return;
+      const status = isAxiosError(requestError) ? requestError.response?.status : undefined;
+      if (status === 401 || status === 403) {
+        // Do not keep private admin review data on screen after access is denied.
+        permissionDenied.current = true;
+        hasLoaded.current = false;
+        setReviews([]);
+        setSelectedReviewId(null);
+        setLastUpdated(null);
+      }
       setError(getErrorMessage(requestError, "Unable to load reviews."));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (activeRequest.current === controller) {
+        activeRequest.current = null;
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    void loadReviews();
+    void loadReviews("initial");
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") void loadReviews("background");
+    };
+    const timer = window.setInterval(refreshIfVisible, REVIEW_REFRESH_INTERVAL_MS);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      activeRequest.current?.abort();
+      activeRequest.current = null;
+    };
   }, [loadReviews]);
 
   const reviewStats = useMemo(() => {
@@ -151,6 +196,8 @@ function AdminReviews() {
       highRatings,
     };
   }, [reviews]);
+
+  const showStats = !loading && lastUpdated !== null;
 
   const filteredReviews = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -203,38 +250,44 @@ function AdminReviews() {
             <h1 className="mt-2 text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">Reviews & feedback</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-500">Review customer feedback, monitor ratings and find comments that may need attention.</p>
           </div>
-          <button type="button" onClick={() => void loadReviews(true)} disabled={loading || refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={() => void loadReviews("manual")} disabled={loading || refreshing} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-60">
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> {refreshing ? "Refreshing…" : "Refresh reviews"}
           </button>
         </div>
+
+        <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500" role="status">
+          <span className={`h-2 w-2 rounded-full ${error ? "bg-amber-500" : lastUpdated ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden="true" />
+          {error ? (lastUpdated ? "Showing last successful update" : "Reviews unavailable") : lastUpdated ? "Auto-refresh every 10 seconds" : "Loading reviews"}
+          {lastUpdated && <span>· Last updated: {lastUpdated.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" })}</span>}
+        </p>
 
         {error && (
           <div role="alert" className="mt-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="min-w-0 flex-1"><p className="text-sm font-bold">Could not load reviews</p><p className="mt-1 text-sm leading-6">{error}</p></div>
-            <button type="button" onClick={() => void loadReviews(true)} className="shrink-0 rounded-lg px-2 py-1 text-sm font-bold hover:bg-rose-100">Retry</button>
+            <button type="button" onClick={() => void loadReviews("manual")} className="shrink-0 rounded-lg px-2 py-1 text-sm font-bold hover:bg-rose-100">Retry</button>
           </div>
         )}
 
         <section className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4" aria-label="Review statistics">
           <div className={`${cardClass} p-4 sm:p-5`}>
             <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-500 sm:text-sm">Total reviews</span><span className="rounded-xl bg-orange-50 p-2 text-orange-600"><MessageSquareText className="h-4 w-4" /></span></div>
-            <p className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{loading ? "—" : reviewStats.count}</p>
-            <p className="mt-1 text-xs text-slate-400">Feedback received</p>
+            <p className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">{showStats ? reviewStats.count : "—"}</p>
+            <p className="mt-1 text-xs text-slate-400">{reviewStats.count === 500 ? "Latest 500 reviews" : "Feedback received"}</p>
           </div>
           <div className={`${cardClass} p-4 sm:p-5`}>
             <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-500 sm:text-sm">Average rating</span><span className="rounded-xl bg-amber-50 p-2 text-amber-600"><Star className="h-4 w-4 fill-current" /></span></div>
-            <div className="mt-3 flex items-center gap-2"><p className="text-2xl font-black tracking-tight sm:text-3xl">{loading ? "—" : reviewStats.average.toFixed(1)}</p><span className="text-xs text-slate-400">/ 5</span></div>
-            <div className="mt-1"><RatingStars rating={Math.round(reviewStats.average)} /></div>
+            <div className="mt-3 flex items-center gap-2"><p className="text-2xl font-black tracking-tight sm:text-3xl">{showStats ? reviewStats.average.toFixed(1) : "—"}</p><span className="text-xs text-slate-400">/ 5</span></div>
+            <div className="mt-1">{showStats && reviewStats.count > 0 && <RatingStars rating={Math.round(reviewStats.average)} />}</div>
           </div>
           <div className={`${cardClass} p-4 sm:p-5`}>
             <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-500 sm:text-sm">Positive ratings</span><span className="rounded-xl bg-emerald-50 p-2 text-emerald-600"><TrendingUp className="h-4 w-4" /></span></div>
-            <p className="mt-3 text-2xl font-black tracking-tight text-emerald-700 sm:text-3xl">{loading ? "—" : reviewStats.highRatings}</p>
+            <p className="mt-3 text-2xl font-black tracking-tight text-emerald-700 sm:text-3xl">{showStats ? reviewStats.highRatings : "—"}</p>
             <p className="mt-1 text-xs text-slate-400">4–5 star feedback</p>
           </div>
           <div className={`${cardClass} p-4 sm:p-5`}>
             <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-500 sm:text-sm">Low ratings</span><span className="rounded-xl bg-rose-50 p-2 text-rose-600"><AlertCircle className="h-4 w-4" /></span></div>
-            <p className="mt-3 text-2xl font-black tracking-tight text-rose-700 sm:text-3xl">{loading ? "—" : reviewStats.lowRatings}</p>
+            <p className="mt-3 text-2xl font-black tracking-tight text-rose-700 sm:text-3xl">{showStats ? reviewStats.lowRatings : "—"}</p>
             <p className="mt-1 text-xs text-slate-400">1–2 star feedback</p>
           </div>
         </section>
@@ -262,7 +315,7 @@ function AdminReviews() {
             <div className={`${cardClass} flex flex-col items-center px-5 py-14 text-center sm:py-16`}>
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><MessageSquareText className="h-7 w-7" /></span>
               <h2 className="mt-4 text-lg font-black">{error ? "Reviews are unavailable" : reviews.length ? "No reviews match your filters" : "No reviews yet"}</h2>
-              <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">{error ? "Check the backend reviews route and your server connection, then try again." : reviews.length ? "Try a different search phrase or rating." : "Customer feedback will appear here once reviews are returned by the API."}</p>
+              <p className="mt-2 max-w-md text-sm leading-6 text-slate-500">{error ? "Try refreshing the reviews or signing in again." : reviews.length ? "Try a different search phrase or rating." : "New customer feedback will appear here."}</p>
               {!error && (search || ratingFilter !== "all") && <button type="button" onClick={() => { setSearch(""); setRatingFilter("all"); }} className="mt-4 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-600">Clear filters</button>}
             </div>
           ) : (
@@ -284,9 +337,10 @@ function AdminReviews() {
                         <div className="mt-2 flex flex-wrap items-center gap-2"><RatingStars rating={rating} /><span className="text-xs font-extrabold text-slate-700">{rating ? `${rating}.0 / 5` : "No rating"}</span></div>
                       </div>
                     </div>
-                    <button type="button" onClick={() => setSelectedReview(review)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-bold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700">View details</button>
+                    <button type="button" onClick={() => setSelectedReviewId(review._id)} className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-bold text-slate-700 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700">View details</button>
                   </div>
-                  <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">{comment}</p>
+                  {getText(review.title, "") && <h3 className="mt-4 break-words text-sm font-extrabold text-slate-900">{review.title}</h3>}
+                  <p className={`${getText(review.title, "") ? "mt-1" : "mt-4"} whitespace-pre-wrap break-words text-sm leading-6 text-slate-600`}>{comment}</p>
                   <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-400">
                     {bookingCode && <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5" /> Booking: <strong className="text-slate-600">{bookingCode}</strong></span>}
                     {driverName && <span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5" /> Driver: <strong className="text-slate-600">{driverName}</strong></span>}
@@ -298,18 +352,15 @@ function AdminReviews() {
           )}
         </section>
 
-        <aside className="mt-6 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 sm:p-5">
-          <div className="flex items-start gap-3"><AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" /><div><p className="text-sm font-extrabold text-blue-950">Reviews API connection</p><p className="mt-1 text-sm leading-6 text-blue-900/75">This page currently reads from <code className="rounded bg-white/80 px-1.5 py-0.5 text-xs">GET /reviews/admin</code>. Confirm that this route and its response format are implemented in the Safar backend. No review deletion or moderation requests are sent from this page.</p></div></div>
-        </aside>
       </main>
 
       {selectedReview && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedReview(null); }}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedReviewId(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="review-dialog-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7">
-            <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-extrabold uppercase tracking-[0.18em] text-orange-600">Review details</p><h2 id="review-dialog-title" className="mt-2 text-xl font-black text-slate-950">{getUserName(selectedReview.customer ?? selectedReview.user)}</h2></div><button type="button" aria-label="Close review details" onClick={() => setSelectedReview(null)} className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"><X className="h-5 w-5" /></button></div>
-            <div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50/70 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><RatingStars rating={Math.max(0, Math.min(5, Math.round(Number(selectedReview.rating) || 0)))} size="lg" /><span className="text-sm font-black text-amber-800">{Number(selectedReview.rating) ? `${Number(selectedReview.rating)} / 5` : "No rating"}</span></div><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">{getText(selectedReview.comment ?? selectedReview.review ?? selectedReview.feedback, "No written comment provided.")}</p></div>
+            <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-extrabold uppercase tracking-[0.18em] text-orange-600">Review details</p><h2 id="review-dialog-title" className="mt-2 text-xl font-black text-slate-950">{getUserName(selectedReview.customer ?? selectedReview.user)}</h2></div><button type="button" aria-label="Close review details" onClick={() => setSelectedReviewId(null)} className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50"><X className="h-5 w-5" /></button></div>
+            <div className="mt-5 rounded-2xl border border-amber-100 bg-amber-50/70 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><RatingStars rating={Math.max(0, Math.min(5, Math.round(Number(selectedReview.rating) || 0)))} size="lg" /><span className="text-sm font-black text-amber-800">{Number(selectedReview.rating) ? `${Number(selectedReview.rating)} / 5` : "No rating"}</span></div>{getText(selectedReview.title, "") && <h3 className="mt-3 break-words text-sm font-extrabold text-slate-900">{selectedReview.title}</h3>}<p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">{getText(selectedReview.comment ?? selectedReview.review ?? selectedReview.feedback, "No written comment provided.")}</p></div>
             <dl className="mt-5 grid gap-4 sm:grid-cols-2"><div className="rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-bold text-slate-400">Submitted</dt><dd className="mt-1 text-sm font-semibold text-slate-800">{formatDate(selectedReview.createdAt ?? selectedReview.updatedAt)}</dd></div><div className="rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-bold text-slate-400">Booking reference</dt><dd className="mt-1 break-words text-sm font-semibold text-slate-800">{getText(typeof selectedReview.booking === "object" && selectedReview.booking ? selectedReview.booking.bookingCode : selectedReview.booking ?? selectedReview.bookingCode)}</dd></div><div className="rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-bold text-slate-400">Customer email</dt><dd className="mt-1 break-all text-sm font-semibold text-slate-800">{getText(typeof selectedReview.customer === "object" && selectedReview.customer ? selectedReview.customer.email : typeof selectedReview.user === "object" && selectedReview.user ? selectedReview.user.email : undefined)}</dd></div><div className="rounded-xl bg-slate-50 p-3.5"><dt className="text-xs font-bold text-slate-400">Review ID</dt><dd className="mt-1 break-all text-sm font-semibold text-slate-800">{selectedReview._id}</dd></div></dl>
-            <div className="mt-6 flex justify-end"><button type="button" onClick={() => setSelectedReview(null)} className="min-h-11 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800">Close details</button></div>
+            <div className="mt-6 flex justify-end"><button type="button" onClick={() => setSelectedReviewId(null)} className="min-h-11 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800">Close details</button></div>
           </section>
         </div>
       )}

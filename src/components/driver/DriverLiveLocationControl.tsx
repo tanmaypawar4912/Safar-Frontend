@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import api from "../../services/api";
+import "./DriverJobWorkspace.css";
 
 type Props = {
   bookingId: string;
@@ -35,6 +36,25 @@ const ACTIVE_STATUSES = new Set([
 const MOVEMENT_THRESHOLD_METERS = 3;
 const MIN_UPLOAD_INTERVAL_MS = 2500;
 const HEARTBEAT_INTERVAL_MS = 15000;
+
+// Remember an explicit Stop sharing choice across route changes in this tab.
+// No location data is persisted. The booking ID scopes this preference.
+const pausedBookings = new Set<string>();
+function gpsPauseKey(bookingId: string) { return `safar:gps-paused:${bookingId}`; }
+function isGpsPaused(bookingId: string) {
+  if (pausedBookings.has(bookingId)) return true;
+  try { return sessionStorage.getItem(gpsPauseKey(bookingId)) === "1"; }
+  catch { return false; }
+}
+function setGpsPaused(bookingId: string, paused: boolean) {
+  if (paused) pausedBookings.add(bookingId);
+  else pausedBookings.delete(bookingId);
+  try {
+    if (paused) sessionStorage.setItem(gpsPauseKey(bookingId), "1");
+    else sessionStorage.removeItem(gpsPauseKey(bookingId));
+  } catch { /* The in-memory preference still covers route transitions. */ }
+}
+
 
 function geolocationMessage(error: GeolocationPositionError) {
   if (error.code === error.PERMISSION_DENIED) {
@@ -83,10 +103,6 @@ function calculateDistance(
     earthRadius *
     Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
   );
-}
-
-function formatGPSStatus(status: string) {
-  return status.replaceAll("_", " ");
 }
 
 export default function DriverLiveLocationControl({
@@ -317,6 +333,7 @@ export default function DriverLiveLocationControl({
 
     if (busy) return;
 
+    setGpsPaused(bookingId, false);
     lastAttemptAtRef.current = 0;
     lastUploadedAtRef.current = 0;
     lastUploadedCoordinatesRef.current = null;
@@ -378,7 +395,11 @@ export default function DriverLiveLocationControl({
     if (!canShare || autoStartAttemptedRef.current) return;
 
     autoStartAttemptedRef.current = true;
-    startSharing();
+    if (isGpsPaused(bookingId)) {
+      setMessage("Sharing paused. Start it again when you are ready.");
+    } else {
+      startSharing();
+    }
 
     // Reset during effect cleanup so React StrictMode can safely replay the
     // mount effect in development after its simulated cleanup.
@@ -393,7 +414,9 @@ export default function DriverLiveLocationControl({
     setBusy(true);
     setError("");
 
-    // Stop receiving new GPS positions immediately.
+    // Stop receiving new GPS positions immediately, and do not automatically
+    // resume when navigating to the other driver page.
+    setGpsPaused(bookingId, true);
     clearWatch();
     setSharing(false);
 
@@ -423,128 +446,35 @@ export default function DriverLiveLocationControl({
     }
   }
 
+  const sharingConfirmed = sharing && permissionReady && Boolean(lastSentAt) && !error;
   return (
-    <section
-      className="mt-5 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 sm:p-5"
-      aria-label="Live GPS sharing"
-    >
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-blue-700 ring-1 ring-blue-100">
-          <MapPin className="h-5 w-5" />
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-extrabold text-slate-900">
-              Live GPS sharing
-              {bookingCode ? ` · ${bookingCode}` : ""}
-            </h3>
-
-            <span
-              className={`rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
-                sharing
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200"
-              }`}
-            >
-              {sharing
-                ? permissionReady
-                  ? "SHARING"
-                  : "STARTING"
-                : "OFF"}
-            </span>
-          </div>
-
-          <p className="mt-1 text-xs leading-5 text-slate-600">
-            Current status: {formatGPSStatus(status)}.
-            Your device location is shared only while handling
-            this active delivery.
-          </p>
-
-          {accuracyMeters !== null && sharing && (
-            <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-blue-800">
-              <Crosshair className="h-3.5 w-3.5" />
-              Current device GPS accuracy: ±
-              {Math.round(accuracyMeters)} metres
-            </p>
-          )}
-
-          {lastSentAt && (
-            <p className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-              <Wifi className="h-3.5 w-3.5" />
-              Last successful upload:{" "}
-              {new Intl.DateTimeFormat("en-IN", {
-                timeStyle: "medium",
-              }).format(new Date(lastSentAt))}
-            </p>
-          )}
-
-          {message && (
-            <p
-              role="status"
-              className="mt-2 text-xs leading-5 text-emerald-800"
-            >
-              {message}
-            </p>
-          )}
-
-          {error && (
-            <p
-              role="alert"
-              className="mt-2 flex items-start gap-1.5 text-xs leading-5 text-rose-700"
-            >
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {error}
-            </p>
-          )}
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {!sharing ? (
-              <button
-                type="button"
-                onClick={startSharing}
-                disabled={busy || !canShare}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#101c30] px-3.5 py-2.5 text-xs font-extrabold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Radio className="h-4 w-4" />
-                {busy
-                  ? "Stopping GPS..."
-                  : autoStartAttemptedRef.current
-                    ? "Retry GPS sharing"
-                    : "Start sharing GPS"}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void stopSharing()}
-                disabled={busy}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5 text-xs font-extrabold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
-              >
-                <Square className="h-3.5 w-3.5" />
-                {busy ? "Stopping..." : "Stop sharing"}
-              </button>
-            )}
-
-            <span className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white/80 px-3 text-[11px] font-semibold text-slate-500">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              Booking-only access
-            </span>
-          </div>
-
-          {!canShare && (
-            <p className="mt-2 text-xs text-amber-700">
-              GPS sharing becomes available when you accept an active delivery.
-            </p>
-          )}
-
-          <p className="mt-3 text-[10px] leading-5 text-slate-500">
-            GPS permission is requested automatically when an active delivery
-            appears. Sharing starts only after you allow browser location access.
-            Updates are movement-based (approximately 3 metres) with a
-            15-second heartbeat. Keep this page open while sharing.
-          </p>
+    <section className="sdj-gps" aria-label="Live GPS sharing">
+      <div className="sdj-gps-header">
+        <div className="sdj-gps-heading">
+          <MapPin aria-hidden="true" />
+          <h3>Live GPS{bookingCode ? ` · ${bookingCode}` : ""}</h3>
+          <span className={`sdj-gps-badge ${sharingConfirmed ? "sdj-gps-sharing" : ""}`}>
+            {sharingConfirmed ? "Sharing" : sharing ? (error ? "Upload issue" : "Starting") : "Off"}
+          </span>
         </div>
+        {!sharing ? (
+          <button type="button" className="sdj-secondary" onClick={startSharing} disabled={busy || !canShare}>
+            <Radio aria-hidden="true" /> {busy ? "Stopping…" : "Start GPS sharing"}
+          </button>
+        ) : (
+          <button type="button" className="sdj-danger" onClick={() => void stopSharing()} disabled={busy}>
+            <Square aria-hidden="true" /> {busy ? "Stopping…" : "Stop sharing"}
+          </button>
+        )}
       </div>
+      {message && <p role="status">{message}</p>}
+      {error && <p role="alert" className="flex items-start gap-1.5"><AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{error}</p>}
+      <details>
+        <summary>GPS details and privacy</summary>
+        {accuracyMeters !== null && sharing && <p className="flex items-center gap-1.5"><Crosshair className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Device accuracy: ±{Math.round(accuracyMeters)} m</p>}
+        {lastSentAt && <p className="flex items-center gap-1.5"><Wifi className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Last successful upload: {new Intl.DateTimeFormat("en-IN", { timeStyle: "medium" }).format(new Date(lastSentAt))}</p>}
+        <p className="flex items-start gap-1.5"><ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Booking-only access. GPS requires browser permission, an active delivery and an open driver page. Updates use the existing movement and heartbeat rules. Stop sharing pauses this booking in this tab until you start it again.</p>
+      </details>
     </section>
   );
 }

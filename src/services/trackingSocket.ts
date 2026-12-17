@@ -250,3 +250,35 @@ export function subscribeToDriverDispatch(
 
   return cleanup;
 }
+
+/** Private customer-room signal; the authenticated review endpoint confirms eligibility. */
+export function subscribeToCustomerReviewReminders(onRefresh: () => void): () => void {
+  let cancelled = false;
+  let socket: SocketLike | null = null;
+
+  void ensureSocketClient().then((ready) => {
+    if (cancelled || !ready || !window.io) return;
+    socket = window.io(socketOrigin(), {
+      withCredentials: true,
+      reconnection: true,
+      reconnectionAttempts: Number.POSITIVE_INFINITY,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 10000,
+    });
+    socket.on("connect", onRefresh);
+    socket.on("review:delivery-completed", onRefresh);
+    socket.connect();
+  }).catch(() => {
+    // The dashboard also polls so a failed connection cannot hide a review.
+  });
+
+  return () => {
+    cancelled = true;
+    if (!socket) return;
+    socket.off("connect", onRefresh);
+    socket.off("review:delivery-completed", onRefresh);
+    socket.disconnect();
+    socket = null;
+  };
+}

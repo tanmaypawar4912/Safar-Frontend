@@ -129,7 +129,7 @@ export default function DashboardLayout({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarExpanded, setDesktopSidebarExpanded] = useState(false);
-  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   const items = navigation[role];
   const workspace = workspaceText[role];
@@ -181,11 +181,12 @@ export default function DashboardLayout({
   }
 
   const avatar =
-    user?.profileImage && !avatarFailed ? (
+    user?.profileImage && user.profileImage !== failedAvatarUrl ? (
       <img
+        key={user.profileImage}
         src={user.profileImage}
         alt=""
-        onError={() => setAvatarFailed(true)}
+        onError={() => setFailedAvatarUrl(user.profileImage ?? null)}
       />
     ) : (
       <span>{initials(user?.name)}</span>

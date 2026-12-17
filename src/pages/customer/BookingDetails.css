@@ -1,0 +1,302 @@
+/* Customer Track / View page only. The admin and driver tracking layouts retain
+   their original styles. Container queries follow the actual workspace width. */
+.safar-booking-page {
+  --sb-panel: var(--lg-coast-panel, #fffdf8);
+  --sb-line: var(--lg-coast-line, #e0d4bd);
+  --sb-ink: var(--lg-coast-green, #263e2d);
+  --sb-muted: #657063;
+  --sb-accent: var(--lg-coast-clay, #9b3e28);
+  --sb-soft: #f6efe4;
+  color: var(--sb-ink);
+  width: 100%;
+  min-width: 0;
+  container: safar-booking / inline-size;
+}
+.safar-booking-main {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: clamp(14px, 2.3vw, 28px);
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.safar-booking-main > *, .safar-booking-pair > *,
+.safar-booking-route-column, .safar-booking-card,
+.safar-booking-heading { min-width: 0; }
+.safar-booking-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.safar-booking-heading { flex: 1 1 300px; }
+.safar-booking-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  color: var(--sb-accent);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 750;
+}
+.safar-booking-back svg { width: 15px; height: 15px; flex: none; }
+.safar-booking-heading h1 {
+  font-size: clamp(23px, 2.6vw, 36px);
+  line-height: 1.12;
+  color: var(--sb-ink);
+  overflow-wrap: anywhere;
+  margin: 1px 0 6px;
+}
+.safar-booking-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--sb-muted);
+}
+.safar-booking-date svg { width: 14px; height: 14px; flex: none; }
+.safar-booking-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.safar-booking-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  max-width: 100%;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--sb-line);
+  border-radius: 10px;
+  background: #fffdf9;
+  color: var(--sb-ink);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.safar-booking-button svg { width: 15px; height: 15px; flex: none; }
+.safar-booking-button:hover:not(:disabled) { background: var(--sb-soft); }
+.safar-booking-button:disabled { opacity: .55; cursor: not-allowed; }
+.safar-booking-button-help { color: #8b431c; background: #fff6e7; }
+.safar-booking-button-danger { color: #a12e31; background: #fff7f4; border-color: #efd1ca; }
+.safar-booking-button-primary { background: var(--sb-accent); border-color: var(--sb-accent); color: white; }
+.safar-booking-button-primary:hover:not(:disabled) { background: var(--lg-coast-clay-hover, #81301f); }
+.safar-booking-card {
+  background: var(--sb-panel);
+  border: 1px solid var(--sb-line);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: var(--lg-shadow, 0 2px 12px rgb(40 33 22 / 5%));
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.safar-booking-icon {
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #f5e4d7;
+  color: var(--sb-accent);
+}
+.safar-booking-icon svg { width: 18px; height: 18px; }
+.safar-booking-icon--large { width: 46px; height: 46px; flex-basis: 46px; border-radius: 13px; }
+.safar-booking-icon--large svg { width: 24px; height: 24px; }
+.safar-booking-icon--gps, .safar-booking-icon--active { color: #255d9e; background: #e8f1ff; }
+.safar-booking-icon--done { color: #166344; background: #dff3e9; }
+.safar-booking-icon--danger { color: #a12e31; background: #fbe4e0; }
+.safar-booking-current {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.safar-booking-current-copy { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.safar-booking-kicker { font-size: 11px; color: var(--sb-muted); font-weight: 700; }
+.safar-booking-current h2 { font-size: clamp(19px, 2vw, 24px); font-weight: 800; line-height: 1.2; margin: 3px 0; }
+.safar-booking-muted { font-size: 13px; color: var(--sb-muted); line-height: 1.5; }
+.safar-booking-fare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 9px 18px;
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--sb-soft);
+  padding: 10px 14px;
+}
+.safar-booking-fare p { font-size: 11px; color: var(--sb-muted); font-weight: 650; }
+.safar-booking-fare strong { display: block; font-size: 25px; line-height: 1.25; font-weight: 850; }
+.safar-booking-payment { display: inline-flex; align-items: center; font-size: 11px; font-weight: 750; color: #6b4c17; background: #f9edce; border-radius: 7px; padding: 5px 8px; }
+.safar-booking-payment--paid { color: #176344; background: #dff2e6; }
+.safar-booking-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+.safar-booking-route-column { display: grid; gap: 14px; }
+.safar-booking-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.safar-booking-card-heading > div { min-width: 0; }
+.safar-booking-card-heading h2 { font-size: 16px; font-weight: 800; line-height: 1.25; color: var(--sb-ink); }
+.safar-booking-card-heading p { color: var(--sb-muted); font-size: 11px; line-height: 1.45; margin-top: 3px; }
+.safar-booking-route-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 12px 0;
+}
+.safar-booking-route-metrics span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--sb-soft);
+  color: #5d513e;
+  font-weight: 700;
+  font-size: 11px;
+}
+.safar-booking-route-metrics svg { width: 14px; height: 14px; flex: none; color: var(--sb-accent); }
+.safar-booking-addresses { display: grid; position: relative; gap: 12px; }
+.safar-booking-addresses::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  bottom: 26px;
+  left: 13px;
+  width: 1px;
+  border-left: 1px dashed #c7bbab;
+}
+.safar-booking-stop { display: flex; position: relative; gap: 10px; align-items: flex-start; }
+.safar-booking-stop > div { min-width: 0; }
+.safar-booking-stop-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  background: #e3f3e8;
+  color: #166344;
+  z-index: 1;
+}
+.safar-booking-stop--drop .safar-booking-stop-icon { background: #f5e4d7; color: var(--sb-accent); }
+.safar-booking-stop-icon svg { width: 15px; height: 15px; }
+.safar-booking-stop small { display: block; color: var(--sb-muted); font-size: 11px; font-weight: 700; }
+.safar-booking-stop p { font-size: 13px; line-height: 1.45; font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; }
+.safar-booking-route-progress { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--sb-line); }
+.safar-booking-progress-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; font-size: 11px; color: var(--sb-muted); }
+.safar-booking-progress-label strong { color: var(--sb-accent); }
+.safar-booking-progress-track { height: 8px; background: #e8e4da; border-radius: 999px; position: relative; margin: 16px 0; }
+.safar-booking-progress-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: inherit; background: var(--sb-accent); transition: width .35s ease; }
+.safar-booking-progress-fill.is-cancelled { background: #b84d42; }
+.safar-booking-progress-truck { display: grid; place-items: center; position: absolute; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 9px; background: var(--sb-accent); color: white; border: 2px solid var(--sb-panel); box-shadow: 0 2px 5px #532c1e35; transition: left .35s ease; }
+.safar-booking-progress-truck svg { width: 15px; height: 15px; }
+.safar-booking-fine-print { color: var(--sb-muted); font-size: 11px; line-height: 1.45; }
+.safar-booking-privacy-inline { display: flex; align-items: flex-start; gap: 6px; margin-top: 10px; }
+.safar-booking-privacy-inline svg { flex: none; width: 14px; height: 14px; color: #176344; }
+.safar-booking-driver { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.safar-booking-driver strong { font-weight: 800; font-size: 14px; }
+.safar-booking-driver p { font-size: 12px; color: var(--sb-muted); margin-top: 2px; }
+.safar-booking-call { color: var(--sb-accent); }
+.safar-booking-driver-pending, .safar-booking-empty { margin-top: 12px; padding: 11px; background: #fff3da; color: #745215; border-radius: 10px; font-size: 12px; line-height: 1.5; }
+.safar-booking-driver-pending strong { display: block; margin-bottom: 3px; }
+.safar-booking-empty { background: var(--sb-soft); color: var(--sb-muted); }
+.safar-booking-events { list-style: none; display: grid; gap: 0; padding: 0; margin: 10px 0 0; }
+.safar-booking-events li { display: flex; align-items: flex-start; gap: 9px; padding: 11px 0; border-bottom: 1px solid var(--sb-line); min-width: 0; }
+.safar-booking-events li:last-child { border: 0; }
+.safar-booking-event-icon { display: grid; place-items: center; flex: 0 0 27px; width: 27px; height: 27px; border-radius: 50%; color: var(--sb-accent); background: #f5e4d7; }
+.safar-booking-event-icon svg { width: 14px; height: 14px; }
+.safar-booking-event-icon.is-delivered { background: #e1f2e7; color: #176344; }
+.safar-booking-event-icon.is-cancelled { background: #fae2de; color: #a12e31; }
+.safar-booking-event-copy { flex: 1; min-width: 0; }
+.safar-booking-event-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; }
+.safar-booking-event-heading h3 { font-size: 13px; font-weight: 800; line-height: 1.35; }
+.safar-booking-event-heading time { font-size: 10px; color: var(--sb-muted); }
+.safar-booking-event-copy p { margin-top: 4px; color: #495749; font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.safar-booking-event-copy small { display: block; margin-top: 4px; font-size: 10px; color: var(--sb-muted); }
+.safar-booking-disclosure { display: flex; align-items: center; justify-content: space-between; gap: 7px; width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--sb-line); border-radius: 9px; background: var(--sb-soft); color: var(--sb-accent); margin-top: 8px; text-align: left; font-size: 12px; font-weight: 750; cursor: pointer; }
+.safar-booking-disclosure svg { width: 16px; height: 16px; flex: none; transition: transform .18s; }
+.safar-booking-disclosure svg.is-expanded { transform: rotate(180deg); }
+.safar-booking-timeline { display: grid; list-style: none; margin: 12px 0 0; padding: 0; gap: 2px; }
+.safar-booking-stage { display: flex; align-items: flex-start; position: relative; min-width: 0; gap: 8px; min-height: 27px; padding: 3px 0; }
+.safar-booking-stage:not(:last-child)::after { content: ""; position: absolute; top: 24px; bottom: 0; left: 10px; width: 1px; background: #d9d5c9; }
+.safar-booking-stage.is-complete::after { background: #83b69c; }
+.safar-booking-stage-icon { display: grid; place-items: center; width: 21px; height: 21px; flex: 0 0 21px; border-radius: 50%; background: #efeee9; color: #626a60; font-size: 10px; font-weight: 750; position: relative; z-index: 1; }
+.safar-booking-stage-icon svg { width: 13px; height: 13px; }
+.safar-booking-stage.is-complete .safar-booking-stage-icon { background: #e0f1e6; color: #176344; }
+.safar-booking-stage.is-current .safar-booking-stage-icon { background: var(--sb-accent); color: #fff; }
+.safar-booking-stage-copy { flex: 1; min-width: 0; padding-top: 1px; }
+.safar-booking-stage-name { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
+.safar-booking-stage h3 { font-size: 12px; font-weight: 750; line-height: 1.55; }
+.safar-booking-stage.is-upcoming h3 { color: var(--sb-muted); font-weight: 600; }
+.safar-booking-stage-name > span { color: #874627; background: #f5e4d7; padding: 2px 6px; border-radius: 5px; font-size: 9px; font-weight: 800; }
+.safar-booking-stage-copy p { font-size: 11px; color: var(--sb-muted); line-height: 1.45; padding: 2px 0 5px; }
+.safar-booking-cancelled { margin-top: 12px; border-radius: 10px; background: #fbe7e1; padding: 12px; color: #982c2c; font-size: 12px; line-height: 1.5; }
+.safar-booking-cancelled strong { display: flex; gap: 6px; align-items: center; }
+.safar-booking-cancelled svg { width: 17px; height: 17px; }
+.safar-booking-cancelled p { margin-top: 6px; }
+.safar-booking-package-data, .safar-booking-summary { display: grid; margin-top: 12px; gap: 9px; }
+.safar-booking-package-data > div, .safar-booking-summary > div { display: grid; grid-template-columns: minmax(70px, .65fr) minmax(0, 1fr); gap: 10px; font-size: 12px; line-height: 1.5; }
+.safar-booking-package-data dt, .safar-booking-summary dt { color: var(--sb-muted); display: flex; gap: 5px; align-items: flex-start; }
+.safar-booking-package-data dt svg { flex: none; width: 14px; height: 14px; color: var(--sb-accent); }
+.safar-booking-package-data dd, .safar-booking-summary dd { font-weight: 700; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+.safar-booking-instructions { margin-top: 11px; padding: 9px; background: #fff3da; color: #745215; border-radius: 8px; font-size: 12px; line-height: 1.5; }
+.safar-booking-footer { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding-bottom: 8px; }
+.safar-booking-footer p { font-size: 11px; color: var(--sb-muted); line-height: 1.45; flex: 1 1 250px; }
+/* Scoped Leaflet card. No change to shared admin map stylesheet. */
+.safar-booking-live-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 11px; border-bottom: 1px solid var(--sb-line); }
+.safar-booking-live-header > .safar-booking-card-heading { flex: 1 1 190px; }
+.safar-booking-live-body { padding-top: 12px; min-width: 0; }
+.safar-booking-live .lgb-live-map-shell { border-radius: 11px; }
+.safar-booking-live .lgb-live-map { height: clamp(250px, 34vh, 330px); min-height: 250px; }
+.safar-booking-live .lgb-live-map.leaflet-container { min-height: 250px; }
+.safar-booking-gps-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px; margin-top: 9px; min-width: 0; font-size: 11px; color: var(--sb-muted); overflow-wrap: anywhere; }
+.safar-booking-gps-meta > span { min-width: 0; }
+.safar-booking-gps-help { margin-top: 9px; padding: 8px 9px; background: #edf4fe; color: #285184; border-radius: 8px; font-size: 11px; line-height: 1.45; }
+.safar-booking-gps-help summary { font-weight: 700; cursor: pointer; min-height: 24px; }
+.safar-booking-gps-help summary svg { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; margin-right: 3px; }
+.safar-booking-gps-help p { margin-top: 6px; }
+@container safar-booking (min-width: 580px) {
+  .safar-booking-current { grid-template-columns: minmax(0, 1fr) minmax(180px, auto); }
+  .safar-booking-fare { min-width: 184px; flex-direction: column; align-items: flex-start; gap: 5px; }
+}
+@container safar-booking (min-width: 820px) {
+  .safar-booking-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .safar-booking-tracking-pair { grid-template-columns: minmax(0, 1.13fr) minmax(0, .87fr); }
+  .safar-booking-history-pair { grid-template-columns: minmax(0, 1.13fr) minmax(0, .87fr); }
+  .safar-booking-route-column { gap: 16px; }
+  .safar-booking-card { padding: 18px; }
+}
+@container safar-booking (max-width: 480px) {
+  .safar-booking-main { padding: 12px; gap: 12px; }
+  .safar-booking-heading { flex-basis: 100%; }
+  .safar-booking-header { gap: 10px; }
+  .safar-booking-actions { width: 100%; }
+  .safar-booking-actions > * { flex: 1 1 120px; }
+  .safar-booking-card { padding: 13px; border-radius: 13px; }
+  .safar-booking-pair, .safar-booking-route-column { gap: 12px; }
+  .safar-booking-button, .safar-booking-disclosure { min-height: 44px; }
+  .safar-booking-live-header { gap: 8px; }
+  .safar-booking-refresh-location { width: 100%; }
+  .safar-booking-live .lgb-live-map { height: 245px; min-height: 245px; }
+  .safar-booking-live .lgb-live-map.leaflet-container { min-height: 245px; }
+  .safar-booking-gps-help summary { min-height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .safar-booking-progress-fill, .safar-booking-progress-truck, .safar-booking-disclosure svg { transition: none; }
+}

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import api from "../../services/api";
+import CustomerOrderStatus, { CustomerOrderActivity, customerOrderState, isActiveCustomerOrder } from "../../components/customer/CustomerOrderStatus";
 
 type BookingStatus =
   | "pending"
@@ -25,7 +26,7 @@ type BookingStatus =
   | "delivered"
   | "cancelled";
 
-type FilterStatus = "all" | BookingStatus;
+type FilterStatus = "all" | "active" | BookingStatus;
 
 interface Booking {
   _id: string;
@@ -61,29 +62,7 @@ const formatDate = (value?: string) => {
   return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(date);
 };
 
-const statusLabel = (status?: string) => (status || "unknown")
-  .replaceAll("_", " ")
-  .replace(/\b\w/g, (letter) => letter.toUpperCase());
-
-function pillClass(status: string) {
-  switch (status) {
-    case "delivered": return "lgp-pill lgp-pill-green";
-    case "cancelled": return "lgp-pill lgp-pill-red";
-    case "pending": return "lgp-pill lgp-pill-amber";
-    case "assigned":
-    case "accepted":
-    case "arriving_at_pickup":
-    case "arrived_at_pickup":
-    case "picked_up":
-    case "in_transit":
-    case "arrived_at_drop": return "lgp-pill lgp-pill-blue";
-    default: return "lgp-pill lgp-pill-grey";
-  }
-}
-
 type OrderTab = "all" | "active" | "completed" | "cancelled";
-
-const FINAL_STATUSES: BookingStatus[] = ["delivered", "cancelled"];
 
 function getErrorMessage(error: unknown) {
   if (isAxiosError(error)) {
@@ -142,9 +121,8 @@ export default function MyOrders() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  // Completed and Cancelled are filtered by the server. "Active" is every booking that is not
-  // delivered/cancelled, so it is filtered on the current page of results.
-  const serverStatus: FilterStatus = tab === "completed" ? "delivered" : tab === "cancelled" ? "cancelled" : "all";
+  // Filter all tabs on the server, before pagination.
+  const serverStatus: FilterStatus = tab === "completed" ? "delivered" : tab;
 
   useEffect(() => {
     void loadBookings(page, serverStatus, debouncedSearch);
@@ -165,9 +143,7 @@ export default function MyOrders() {
     setPage(1);
   }
 
-  const visibleBookings = tab === "active"
-    ? bookings.filter((booking) => !FINAL_STATUSES.includes(booking.status))
-    : bookings;
+  const visibleBookings = bookings;
   const hasFilters = Boolean(debouncedSearch) || tab !== "all";
 
   const tabs: { id: OrderTab; label: string }[] = [
@@ -263,17 +239,17 @@ export default function MyOrders() {
 
         {!loading && !error && visibleBookings.length > 0 && (
           <div className="lgp-table-wrap">
-            <table className="lgp-table lgp-table-orders">
+            <table className="lgp-table lgp-table-orders safar-customer-orders">
               <thead>
                 <tr><th>Order ID</th><th>Pickup → Drop</th><th>Vehicle</th><th>Amount</th><th>Status</th><th>Date</th><th>Action</th></tr>
               </thead>
               <tbody>
                 {visibleBookings.map((booking) => {
                   const fare = booking.fare?.finalFare ?? booking.fare?.estimatedFare;
-                  const isFinal = FINAL_STATUSES.includes(booking.status);
+                  const isFinal = !isActiveCustomerOrder(booking.status);
                   return (
-                    <tr key={booking._id}>
-                      <td data-label="Order ID"><strong>#{booking.bookingCode || booking._id.slice(-6).toUpperCase()}</strong></td>
+                    <tr key={booking._id} className={`safar-order--${customerOrderState(booking.status)}`}>
+                      <td data-label="Order ID"><div className="safar-order-id"><strong>#{booking.bookingCode || booking._id.slice(-6).toUpperCase()}</strong><CustomerOrderActivity status={booking.status} /></div></td>
                       <td data-label="Route" className="lgp-route-cell">
                         <span><b>From</b>{booking.pickup?.address || "Pickup unavailable"}</span>
                         <span><b>To</b>{booking.drop?.address || "Drop unavailable"}</span>
@@ -283,9 +259,9 @@ export default function MyOrders() {
                         {booking.package?.description && <small className="lgp-muted-line">{booking.package.description}{typeof booking.package?.weightKg === "number" ? ` · ${booking.package.weightKg} kg` : ""}</small>}
                       </td>
                       <td data-label="Amount"><strong>{formatPrice(fare)}</strong></td>
-                      <td data-label="Status"><span className={pillClass(booking.status)}>{statusLabel(booking.status)}</span></td>
+                      <td data-label="Status"><CustomerOrderStatus status={booking.status} /></td>
                       <td data-label="Date">{formatDate(booking.createdAt)}</td>
-                      <td data-label="Action"><Link to={`/customer/orders/${booking._id}`} className={`lgp-chip ${isFinal ? "" : "lgp-chip-accent"}`}>{isFinal ? "View" : "Track"}</Link></td>
+                      <td data-label="Action"><Link to={`/customer/orders/${booking._id}`} className={`lgp-chip ${isFinal ? "safar-order-view" : "safar-order-track"}`}>{isFinal ? "View" : "Track"}</Link></td>
                     </tr>
                   );
                 })}
