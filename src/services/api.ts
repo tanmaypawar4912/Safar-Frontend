@@ -11,10 +11,20 @@ const LOOPBACK_HOSTS = new Set([
   "[::1]",
 ]);
 
+// Vercel serves the app and proxies /api to Render. Host-only HttpOnly cookies
+// are therefore first-party in production, including incognito/mobile browsers.
+const RENDER_SOCKET_ORIGIN = "https://safar-backend-yzu8.onrender.com";
+
 function resolveApiBaseUrl(): string {
   const pageHost = window.location.hostname || "localhost";
   const pageProtocol = window.location.protocol || "http:";
   const configuredUrl = import.meta.env.VITE_API_URL?.trim();
+
+  // Preserve local/LAN development; the deployed HTTPS build always uses the
+  // same-origin rewrite, even if VITE_API_URL still contains the old Render URL.
+  if ((import.meta.env.PROD && pageProtocol === "https:") || configuredUrl === "/api") {
+    return "/api";
+  }
 
   if (!configuredUrl) {
     return `${pageProtocol}//${pageHost}:5000/api`;
@@ -42,6 +52,23 @@ function resolveApiBaseUrl(): string {
 }
 
 const API_BASE_URL = resolveApiBaseUrl();
+
+// Socket.IO stays on the persistent Render server, not the Vercel REST proxy.
+// The short-lived, socket-only handshake ticket is fetched via the /api proxy.
+export function getSocketOrigin(): string {
+  if (API_BASE_URL === "/api") {
+    const configuredSocket = import.meta.env.VITE_SOCKET_URL?.trim();
+    if (configuredSocket) {
+      const socketUrl = new URL(configuredSocket);
+      if (socketUrl.protocol !== "https:" || socketUrl.username || socketUrl.password) {
+        throw new Error("VITE_SOCKET_URL must be a trusted HTTPS backend origin.");
+      }
+      return socketUrl.origin;
+    }
+    return RENDER_SOCKET_ORIGIN;
+  }
+  return new URL(API_BASE_URL, window.location.origin).origin;
+}
 
 type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
