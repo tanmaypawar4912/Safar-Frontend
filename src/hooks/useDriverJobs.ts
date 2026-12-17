@@ -195,7 +195,7 @@ export function useDriverJobs() {
   const refreshPendingRef = useRef(false);
 
   const loadJobs = useCallback(
-    async (silent = false) => {
+    async (silent = false, afterMutation = false) => {
       const requestedDriverId = driverUserId;
 
       if (authLoading) return;
@@ -212,7 +212,7 @@ export function useDriverJobs() {
 
       // Avoid duplicate requests for the same authenticated driver.
       if (
-        activeRequestRef.current?.driverId === requestedDriverId
+        activeRequestRef.current?.driverId === requestedDriverId && !afterMutation
       ) {
         // Coalesce socket/poll refresh signals and run one fresh request as soon
         // as the current request settles; do not lose an offer event to an
@@ -221,6 +221,9 @@ export function useDriverJobs() {
         return;
       }
 
+      // A completed mutation requires a fresh, post-write server read.
+      // Abort a polling request that might contain the old booking status.
+      if (afterMutation) refreshPendingRef.current = false;
       activeRequestRef.current?.controller.abort();
 
       const controller = new AbortController();

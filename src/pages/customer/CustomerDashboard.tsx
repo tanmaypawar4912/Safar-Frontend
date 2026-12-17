@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
+import CustomerOrderStatus, { CustomerOrderActivity, customerOrderState, isActiveCustomerOrder } from "../../components/customer/CustomerOrderStatus";
 
 type DashboardBooking = {
   _id: string;
@@ -28,13 +29,6 @@ type DashboardBooking = {
 };
 type OnlineDriver = { id: string; name: string; availability?: string; vehicleType?: string; vehicleMakeModel?: string; vehicleCapacityKg?: number };
 
-function statusLabel(status: string) { return status.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()); }
-function pillClass(status: string) {
-  if (status === "delivered") return "lgp-pill lgp-pill-green";
-  if (status === "cancelled") return "lgp-pill lgp-pill-red";
-  if (status === "pending") return "lgp-pill lgp-pill-amber";
-  return "lgp-pill lgp-pill-blue";
-}
 function vehicleName(vehicle: DashboardBooking["vehicle"]) {
   if (vehicle && typeof vehicle === "object" && vehicle.name) return vehicle.name;
   return typeof vehicle === "string" && vehicle ? vehicle : "—";
@@ -86,15 +80,18 @@ export default function CustomerDashboard() {
       const readTotal = (response: { data?: { pagination?: { total?: number }; data?: { pagination?: { total?: number } } } }, fallback: number) =>
         Number(response.data?.pagination?.total ?? response.data?.data?.pagination?.total ?? fallback);
 
-      const [allRes, deliveredRes, cancelledRes] = await Promise.all([
+      const [allRes, deliveredRes, cancelledRes, activeRes] = await Promise.all([
         api.get("/bookings/my", { params: { page: 1, limit: 10 } }),
         api.get("/bookings/my", { params: { page: 1, limit: 50, status: "delivered" } }).catch(() => null),
         api.get("/bookings/my", { params: { page: 1, limit: 1, status: "cancelled" } }).catch(() => null),
+        api.get("/bookings/my", { params: { page: 1, limit: 5, status: "active" } }).catch(() => null),
       ]);
       if (allRes.data?.success === false) throw new Error(allRes.data?.message || "Unable to load your bookings.");
 
       const recent = readList(allRes);
-      setBookings(recent);
+      // Keep active deliveries visible even if newer completed orders exist.
+      const active = activeRes ? readList(activeRes) : [];
+      setBookings([...new Map([...recent, ...active].map((item) => [item._id, item])).values()]);
       setTotalBookings(readTotal(allRes, recent.length));
 
       if (deliveredRes) {
@@ -129,7 +126,10 @@ export default function CustomerDashboard() {
   }, [loadOnlineDrivers]);
 
   const firstName = user?.name?.trim().split(/\s+/)[0] || "Customer";
-  const recentBookings = useMemo(() => [...bookings].sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime()).slice(0, 5), [bookings]);
+  const recentBookings = useMemo(() => [...bookings].sort((a, b) =>
+    Number(isActiveCustomerOrder(b.status)) - Number(isActiveCustomerOrder(a.status)) ||
+    new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime()
+  ).slice(0, 5), [bookings]);
   const activeCount = Math.max(0, totalBookings - deliveredCount - cancelledCount);
   const dash = (value: string | number) => (loading ? "—" : value);
 
@@ -195,21 +195,21 @@ export default function CustomerDashboard() {
           </div>
         ) : (
           <div className="lgp-table-wrap">
-            <table className="lgp-table">
+            <table className="lgp-table safar-customer-orders">
               <thead>
                 <tr><th>Order ID</th><th>Pickup → Drop</th><th>Vehicle</th><th>Status</th><th>Date</th><th>Action</th></tr>
               </thead>
               <tbody>
                 {recentBookings.map((booking) => {
-                  const isFinal = ["delivered", "cancelled"].includes(booking.status);
+                  const isFinal = !isActiveCustomerOrder(booking.status);
                   return (
-                    <tr key={booking._id}>
-                      <td data-label="Order ID"><strong>#{booking.bookingCode || booking._id.slice(-6).toUpperCase()}</strong></td>
+                    <tr key={booking._id} className={`safar-order--${customerOrderState(booking.status)}`}>
+                      <td data-label="Order ID"><div className="safar-order-id"><strong>#{booking.bookingCode || booking._id.slice(-6).toUpperCase()}</strong><CustomerOrderActivity status={booking.status} /></div></td>
                       <td data-label="Route">{shortPlace(booking.pickup?.address)} <span className="lgp-arrow">→</span> {shortPlace(booking.drop?.address)}</td>
                       <td data-label="Vehicle">{vehicleName(booking.vehicle)}</td>
-                      <td data-label="Status"><span className={pillClass(booking.status)}>{statusLabel(booking.status)}</span></td>
+                      <td data-label="Status"><CustomerOrderStatus status={booking.status} /></td>
                       <td data-label="Date">{formatDate(booking.createdAt)}</td>
-                      <td data-label="Action"><Link to={`/customer/orders/${booking._id}`} className={`lgp-chip ${isFinal ? "" : "lgp-chip-accent"}`}>{isFinal ? "View" : "Track"}</Link></td>
+                      <td data-label="Action"><Link to={`/customer/orders/${booking._id}`} className={`lgp-chip ${isFinal ? "safar-order-view" : "safar-order-track"}`}>{isFinal ? "View" : "Track"}</Link></td>
                     </tr>
                   );
                 })}

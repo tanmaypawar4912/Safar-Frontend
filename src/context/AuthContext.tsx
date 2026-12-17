@@ -106,6 +106,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     return request;
   }, []);
 
+  // Explicit refreshes after a saved profile mutation must not reuse an
+  // older /auth/me request started before that mutation.
+  const refreshUser = useCallback(async () => {
+    if (currentUserRequestRef.current) await currentUserRequestRef.current;
+    await fetchCurrentUser();
+  }, [fetchCurrentUser]);
+
   useEffect(() => {
     let mounted = true;
 
@@ -240,7 +247,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         login,
         register,
         logout,
-        refreshUser: fetchCurrentUser,
+        refreshUser,
       }}
     >
       {children}

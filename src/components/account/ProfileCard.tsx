@@ -4,6 +4,7 @@ import { BadgeCheck, CheckCircle2, Save } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
+import CustomerPhotoActions from "./CustomerPhotoActions";
 
 function formatJoinedDate(value?: string) {
   if (!value) return "Not available";
@@ -26,7 +27,8 @@ function messageFromError(error: unknown) {
 
 /**
  * Shared "My Profile" card for the customer and driver workspaces.
- * Only name and phone are editable (same PATCH /auth/profile contract as before).
+ * Name and phone keep the existing PATCH /auth/profile contract.
+ * Customers can manage their photo separately.
  */
 export default function ProfileCard({ accountLabel }: { accountLabel: string }) {
   const { user, refreshUser } = useAuth();
@@ -35,7 +37,7 @@ export default function ProfileCard({ accountLabel }: { accountLabel: string }) 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
     setName(user?.name ?? "");
@@ -87,8 +89,8 @@ export default function ProfileCard({ accountLabel }: { accountLabel: string }) 
     <section className="lgp-card lgpf-card" aria-labelledby="profile-card-title">
       <div className="lgpf-top">
         <span className="lgpf-avatar">
-          {user?.profileImage && !avatarFailed ? (
-            <img src={user.profileImage} alt="" onError={() => setAvatarFailed(true)} />
+          {user?.profileImage && user.profileImage !== failedAvatarUrl ? (
+            <img key={user.profileImage} src={user.profileImage} alt="" onError={() => setFailedAvatarUrl(user.profileImage ?? null)} />
           ) : (
             initials
           )}
@@ -99,6 +101,8 @@ export default function ProfileCard({ accountLabel }: { accountLabel: string }) 
           <p>Member since {formatJoinedDate(user?.createdAt)}</p>
         </div>
       </div>
+
+      {user?.role === "customer" && <CustomerPhotoActions />}
 
       {error && <p role="alert" className="lgp-alert lgp-alert-block"><span>{error}</span></p>}
       {success && (

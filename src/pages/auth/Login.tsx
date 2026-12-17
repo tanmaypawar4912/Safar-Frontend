@@ -1,6 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
   ArrowLeft,
   Eye,
@@ -11,6 +11,7 @@ import {
 
 import LogiGoLogo from "../../components/brand/LogiGoLogo";
 import { useAuth } from "../../context/AuthContext";
+import { getSafeReturnPath } from "../../utils/navigation";
 
 type LoginError = {
   response?: {
@@ -38,6 +39,7 @@ const ADMIN_LOGIN_EMAIL = (import.meta.env.VITE_ADMIN_LOGIN_EMAIL || "").trim().
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login, logout } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -123,7 +125,9 @@ const Login = () => {
       } else if (role === "driver") {
         navigate("/driver", { replace: true });
       } else {
-        navigate("/customer", { replace: true });
+        // Preserve a review invitation opened from the delivery email.
+        const returnPath = getSafeReturnPath(role, location.state?.from);
+        navigate(returnPath?.startsWith("/customer/reviews?bookingId=") ? returnPath : "/customer", { replace: true });
       }
     } catch (submitError: unknown) {
       setError(getLoginErrorMessage(submitError));

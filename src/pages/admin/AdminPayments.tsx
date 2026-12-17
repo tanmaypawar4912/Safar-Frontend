@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import api from "../../services/api";
+import { getCodCollectionView, type CodCollectionCorrection } from "../../utils/codCollectionState";
 
 type TabKey = "overview" | "drivers" | "settlements" | "ledger" | "payments";
 type PaymentMethod = "online" | "cash_on_delivery";
@@ -49,6 +50,7 @@ type PaymentRecord = {
   paymentStatus: string;
   paymentMethod?: PaymentMethod;
   payableAmount?: number;
+  financialSnapshot?: { calculationStatus?: string } | null;
   createdAt: string;
   customer?: Person | null;
   driver?: Person | null;
@@ -62,6 +64,7 @@ type PaymentRecord = {
     cashCollectionVerifiedAt?: string | null;
     cashCollectionVerifiedBy?: Person | string | null;
     cashCollectionVerificationNote?: string;
+    cashCollectionCorrection?: CodCollectionCorrection | null;
   } | null;
 };
 
@@ -218,7 +221,7 @@ function statusLabel(status: SettlementStatus): string {
 
 function ledgerLabel(type: LedgerEntryType): string {
   const labels: Record<LedgerEntryType, string> = {
-    platform_commission_earned: "LogiGo commission earned",
+    platform_commission_earned: "Safar commission earned",
     driver_earning_payable: "Online driver earning payable",
     driver_earning_retained_cod: "Driver earning retained from COD",
     online_payment_received: "Customer online payment received",
@@ -303,6 +306,8 @@ export default function AdminPayments() {
   const [settlementError, setSettlementError] = useState("");
   const [ledgerError, setLedgerError] = useState("");
   const [paymentError, setPaymentError] = useState("");
+  const [codActionId, setCodActionId] = useState<string | null>(null);
+  const [codActionError, setCodActionError] = useState<{ bookingId: string; message: string } | null>(null);
   const [driverSummaryError, setDriverSummaryError] = useState("");
 
   const loadOverview = useCallback(async () => {
@@ -435,18 +440,66 @@ export default function AdminPayments() {
     }
   }
 
-  async function recordAdminCodSettlement(bookingId: string) {
-    const approved = window.confirm("Verify that the assigned driver has reported receiving the full COD cash amount from the customer. This does not record cash collection on the driver's behalf.");
-    if (!approved) return;
+  async function recordAdminCodSettlement(record: PaymentRecord, requestCorrection = false) {
+    if (codActionId) return;
+    const collection = getCodCollectionView(record);
+    if (requestCorrection ? !collection.canRequestCorrection : !collection.canAdminVerify) return;
+    let payload: { action?: string; reason?: string } = {};
+    if (requestCorrection) {
+      const reason = window.prompt(
+        `Request reconfirmation for ${record.bookingCode}? The earlier reporter is missing or does not match ${record.driver?.name || "the assigned driver"}. Enter why the historical record needs review after checking the evidence (10–500 characters). This does NOT verify collection or change the paid amount. Do not enter sensitive payment or account information.`
+      );
+      if (reason === null) return;
+      if (reason.trim().length < 10 || reason.trim().length > 500) {
+        setCodActionError({ bookingId: record._id, message: "Enter a correction reason of 10–500 characters." });
+        return;
+      }
+      payload = { action: "request_reconfirmation", reason: reason.trim() };
+    } else {
+      const approved = window.confirm("Verify that the assigned driver has reported receiving the full COD cash amount from the customer. This does not record cash collection on the driver's behalf.");
+      if (!approved) return;
+    }
+    setCodActionId(record._id);
     setNotice("");
     setPaymentError("");
+    setCodActionError(null);
     try {
-      await api.patch(`/payments/admin/${bookingId}/settle-cash`);
-      setNotice("Driver-reported COD cash collection has been verified.");
-      await Promise.all([loadPaymentRecords(), loadOverview(), loadLedger(1)]);
+      const response = await api.patch(`/payments/admin/${record._id}/settle-cash`, payload);
+      if (!response.data?.success) throw new Error(response.data?.message || "COD action could not be completed.");
+      setNotice(response.data.message || (requestCorrection ? "Driver reconfirmation requested." : "Driver-reported COD collection has been verified."));
+      await loadPaymentRecords();
+      if (!requestCorrection) await Promise.all([loadOverview(), loadLedger(1)]);
     } catch (actionError) {
-      setPaymentError(errorMessage(actionError, "Could not record COD settlement."));
+      const message = errorMessage(actionError, "Could not complete COD action.");
+      setPaymentError(message);
+      setCodActionError({ bookingId: record._id, message });
+    } finally {
+      setCodActionId(null);
     }
+  }
+
+  function renderPaymentStatus(record: PaymentRecord) {
+    return <div className="min-w-0 break-words"><span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${record.paymentStatus === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{record.paymentStatus || "unpaid"}</span>{record.paymentMethod === "cash_on_delivery" && record.payment?.cashCollectedBy && <span className="mt-1 block text-[11px] leading-5 text-slate-500">{getCodCollectionView(record).sameReporter ? "Driver reported collection" : "Historical reporter"}{typeof record.payment.cashCollectedBy === "object" ? ` · ${record.payment.cashCollectedBy.name || "User"}` : ""}{record.payment.cashCollectedAt ? ` · ${dateTimeLabel(record.payment.cashCollectedAt)}` : " · timestamp missing"}</span>}{record.payment?.cashCollectionCorrection?.requestedAt && <span className="mt-1 block text-[11px] leading-5 text-slate-600">{record.payment.cashCollectionCorrection.reconfirmedAt ? "Historical attribution corrected" : "Admin requested correction"} · {dateTimeLabel(record.payment.cashCollectionCorrection.reconfirmedAt || record.payment.cashCollectionCorrection.requestedAt)}</span>}{record.payment?.cashCollectionVerifiedAt && <span className="mt-1 block text-[11px] font-bold text-emerald-700">Admin verified by {personName(record.payment.cashCollectionVerifiedBy)} · {dateTimeLabel(record.payment.cashCollectionVerifiedAt)}</span>}{record.paymentMethod === "online" && record.paymentStatus === "paid" && <span className="mt-1 block text-[11px] text-emerald-700">Razorpay captured{record.payment?.gatewayPaymentId ? ` · ${record.payment?.gatewayPaymentId}` : ""}</span>}</div>;
+  }
+
+  function renderPaymentAction(record: PaymentRecord) {
+    if (record.paymentMethod !== "cash_on_delivery") {
+      return record.paymentStatus === "paid"
+        ? <span className="text-xs font-bold text-emerald-700">Paid online</span>
+        : <span className="text-xs text-slate-500">Online payment not completed</span>;
+    }
+    const state = getCodCollectionView(record);
+    return <div className="min-w-[150px] max-w-[240px] space-y-1.5">
+      {state.verified ? <span className="text-xs font-bold text-emerald-700">Collection verified</span>
+        : state.canAdminVerify ? <button type="button" disabled={Boolean(codActionId)} onClick={() => void recordAdminCodSettlement(record)} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-extrabold text-white hover:bg-orange-600 disabled:opacity-60">{codActionId === record._id ? "Verifying…" : "Verify COD"}</button>
+        : state.needsReconfirmation ? <span className="text-xs font-semibold leading-5 text-amber-800">Driver must reconfirm · timestamp missing</span>
+        : state.pendingRequest ? <span className="text-xs font-semibold leading-5 text-amber-800">Reconfirmation requested · awaiting driver</span>
+        : state.canRequestCorrection ? <><span className="block text-xs font-semibold leading-5 text-amber-800">Legacy reporter mismatch / missing report</span><button type="button" disabled={Boolean(codActionId)} onClick={() => void recordAdminCodSettlement(record, true)} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-extrabold text-amber-900 hover:bg-amber-100 disabled:opacity-60">{codActionId === record._id ? "Requesting…" : "Request reconfirmation"}</button></>
+        : record.paymentStatus === "paid" ? <span className="text-xs font-semibold leading-5 text-amber-800">Paid record · evidence / ledger review required</span>
+        : record.paymentStatus === "refunded" ? <span className="text-xs font-semibold text-slate-600">Refunded</span>
+        : <span className="text-xs font-semibold text-amber-700">Awaiting driver collection</span>}
+      {codActionError?.bookingId === record._id && <p role="alert" className="break-words text-xs leading-5 text-red-700">{codActionError.message}</p>}
+    </div>;
   }
 
   async function generateDailySettlements() {
@@ -533,7 +586,7 @@ export default function AdminPayments() {
           </div>
           <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
             <div className="rounded-2xl border border-white/15 bg-white/5 p-4">
-              <p className="text-xs text-slate-300">LogiGo commission</p>
+              <p className="text-xs text-slate-300">Safar commission</p>
               <p className="mt-1 text-xl font-black">{summaryLoading ? "…" : currency(ledgerSummary?.platformCommissionEarnedRupees)}</p>
             </div>
             <div className="rounded-2xl border border-white/15 bg-white/5 p-4">
@@ -591,7 +644,7 @@ export default function AdminPayments() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <StatCard label="Gross commission earned" value={currency(ledgerSummary?.platformCommissionEarnedRupees)} hint="Before gateway charges, taxes and operating expenses" icon={CircleDollarSign} accent="green" />
               <StatCard label="Driver payable entries" value={currency(ledgerSummary?.driverEarningsPayableRupees)} hint="Online driver earnings recorded in the ledger" icon={Wallet} accent="blue" />
-              <StatCard label="COD commission outstanding" value={currency(settlementSummary?.codCommissionOutstandingRupees)} hint="Driver-wise COD commission still due to LogiGo" icon={Banknote} accent="amber" />
+              <StatCard label="COD commission outstanding" value={currency(settlementSummary?.codCommissionOutstandingRupees)} hint="Driver-wise COD commission still due to safar" icon={Banknote} accent="amber" />
               <StatCard label="Paid driver settlements" value={currency(settlementSummary?.paidPayoutRupees)} hint={`${settlementSummary?.paidPayoutCount ?? 0} payout records confirmed`} icon={CheckCircle2} accent="green" />
             </div>
 
@@ -741,7 +794,16 @@ export default function AdminPayments() {
               <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"><div><h2 className="text-lg font-black">Cash-on-delivery policy</h2><p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">COD is available only when server-calculated route distance is within this limit. Longer routes must use online payment.</p></div><div className="flex flex-col gap-2 sm:flex-row sm:items-end"><label className="text-xs font-bold text-slate-600">Maximum COD distance (km)<input type="number" min="0" max="1000" step="0.5" value={settings.codMaxDistanceKm} onChange={(event) => setSettings((current) => ({ ...current, codMaxDistanceKm: Number(event.target.value) }))} className="mt-1 block min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm sm:w-48" /></label><button type="button" onClick={() => void saveCodPolicy()} disabled={savingSettings} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50"><Save className="h-4 w-4" />{savingSettings ? "Saving…" : "Save policy"}</button></div></div>
               <div className="mt-5 flex items-start gap-3 rounded-xl bg-slate-50 p-4"><CreditCard className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" /><div><p className="text-sm font-extrabold">Online payment gateway</p><p className="mt-1 text-sm text-slate-600">{settings.onlinePaymentsEnabled ? "Razorpay keys are configured. Customers must complete and verify UPI / Razorpay payment before an online booking is placed." : "Not configured. Add Razorpay test/live keys to backend/.env and restart the API."}</p></div></div>
             </section>
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="flex flex-col gap-2 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 className="text-lg font-black">Booking payment records</h2><p className="mt-1 text-sm text-slate-500">{paidPaymentCount} paid / driver-reported collections · {pendingPaymentCount} awaiting payment</p></div><button type="button" onClick={() => void loadPaymentRecords()} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold"><RefreshCw className="h-4 w-4" />Refresh</button></div>{paymentsLoading ? <div className="p-10 text-center text-sm text-slate-500">Loading payment records…</div> : <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Booking</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Driver / vehicle</th><th className="px-4 py-3">Distance</th><th className="px-4 py-3">Fare</th><th className="px-4 py-3">Method</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y divide-slate-100">{paymentRecords.map((record) => <tr key={record._id} className="hover:bg-orange-50/30"><td className="px-4 py-3"><strong>{record.bookingCode}</strong><span className="mt-1 block text-xs text-slate-500">{dateTimeLabel(record.createdAt)}</span><span className="mt-1 block text-[11px] font-semibold capitalize text-slate-500">Delivery: {record.status.replaceAll("_", " ")}</span></td><td className="px-4 py-3"><strong>{record.customer?.name || "Customer"}</strong><span className="block text-xs text-slate-500">{record.customer?.email || "—"}</span></td><td className="px-4 py-3">{record.driver?.name || "—"}<span className="block text-xs text-slate-500">{record.vehicle?.name || "Vehicle"}</span></td><td className="px-4 py-3">{record.route?.distanceKm ?? "—"} km</td><td className="px-4 py-3 font-black">{currency(record.payableAmount)}</td><td className="px-4 py-3">{record.paymentMethod === "online" ? "Online / Razorpay" : "Cash on delivery"}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${record.paymentStatus === "paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{record.paymentStatus || "unpaid"}</span>{record.paymentMethod === "cash_on_delivery" && record.payment?.cashCollectedBy && <span className="mt-1 block text-[11px] leading-5 text-slate-500">Driver reported collected{record.payment.cashCollectedBy && typeof record.payment.cashCollectedBy === "object" ? ` by ${record.payment.cashCollectedBy.name || "assigned driver"}` : ""}{record.payment.cashCollectedAt ? ` · ${dateTimeLabel(record.payment.cashCollectedAt)}` : ""}</span>}{record.payment?.cashCollectionVerifiedAt && <span className="mt-1 block text-[11px] font-bold text-emerald-700">Admin verified by {personName(record.payment.cashCollectionVerifiedBy)} · {dateTimeLabel(record.payment.cashCollectionVerifiedAt)}</span>}{record.paymentMethod === "online" && record.paymentStatus === "paid" && <span className="mt-1 block text-[11px] text-emerald-700">Razorpay captured{record.payment?.gatewayPaymentId ? ` · ${record.payment?.gatewayPaymentId}` : ""}</span>}</td><td className="px-4 py-3">{record.paymentMethod === "cash_on_delivery" && record.paymentStatus === "paid" && record.payment?.cashCollectedBy && !record.payment.cashCollectionVerifiedAt ? <button type="button" onClick={() => void recordAdminCodSettlement(record._id)} className="rounded-lg bg-orange-500 px-3 py-2 text-xs font-extrabold text-white hover:bg-orange-600">Verify COD</button> : record.paymentMethod === "cash_on_delivery" && record.paymentStatus !== "paid" ? <span className="text-xs font-semibold text-amber-700">Awaiting driver collection</span> : record.paymentMethod === "cash_on_delivery" && record.paymentStatus === "paid" && record.payment?.cashCollectionVerifiedAt ? <span className="text-xs font-bold text-emerald-700">Collection verified</span> : record.paymentMethod === "cash_on_delivery" && record.paymentStatus === "paid" ? <span className="text-xs font-semibold text-amber-700">Legacy/manual record — review</span> : record.paymentMethod === "cash_on_delivery" ? <span className="text-xs font-semibold text-amber-700">Awaiting driver collection</span> : record.paymentStatus === "paid" ? <span className="text-xs font-bold text-emerald-700">Paid online</span> : <span className="text-xs text-slate-400">Online payment not completed</span>}</td></tr>)}</tbody></table>{paymentRecords.length === 0 && <p className="p-10 text-center text-sm text-slate-500">No completed delivery payments found.</p>}</div>}</section>
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div className="flex flex-col gap-2 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"><div><h2 className="text-lg font-black">Booking payment records</h2><p className="mt-1 text-sm text-slate-500">{paidPaymentCount} paid / driver-reported collections · {pendingPaymentCount} awaiting payment</p></div><button type="button" onClick={() => void loadPaymentRecords()} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-bold"><RefreshCw className="h-4 w-4" />Refresh</button></div>{paymentsLoading ? <div className="p-10 text-center text-sm text-slate-500">Loading payment records…</div> : <><div className="hidden overflow-x-auto md:block"><table className="w-full min-w-[1050px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Booking</th><th className="px-4 py-3">Customer</th><th className="px-4 py-3">Driver / vehicle</th><th className="px-4 py-3">Distance</th><th className="px-4 py-3">Fare</th><th className="px-4 py-3">Method</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Action</th></tr></thead><tbody className="divide-y divide-slate-100">{paymentRecords.map((record) => <tr key={record._id} className="hover:bg-orange-50/30"><td className="px-4 py-3"><strong>{record.bookingCode}</strong><span className="mt-1 block text-xs text-slate-500">{dateTimeLabel(record.createdAt)}</span><span className="mt-1 block text-[11px] font-semibold capitalize text-slate-500">Delivery: {record.status.replaceAll("_", " ")}</span></td><td className="px-4 py-3"><strong>{record.customer?.name || "Customer"}</strong><span className="block text-xs text-slate-500">{record.customer?.email || "—"}</span></td><td className="px-4 py-3">{record.driver?.name || "—"}<span className="block text-xs text-slate-500">{record.vehicle?.name || "Vehicle"}</span></td><td className="px-4 py-3">{record.route?.distanceKm ?? "—"} km</td><td className="px-4 py-3 font-black">{currency(record.payableAmount)}</td><td className="px-4 py-3">{record.paymentMethod === "online" ? "Online / Razorpay" : "Cash on delivery"}</td><td className="px-4 py-3">{renderPaymentStatus(record)}</td><td className="px-4 py-3">{renderPaymentAction(record)}</td></tr>)}</tbody></table></div>
+              <div className="divide-y divide-slate-100 md:hidden">
+                {paymentRecords.map((record) => <article key={record._id} className="space-y-3 p-4 text-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><strong className="break-all">{record.bookingCode}</strong><p className="mt-1 text-xs text-slate-500">{dateTimeLabel(record.createdAt)} · {record.status.replaceAll("_", " ")}</p></div><strong className="shrink-0">{currency(record.payableAmount)}</strong></div>
+                  <dl className="grid grid-cols-2 gap-3 text-xs"><div className="min-w-0"><dt className="text-slate-500">Customer</dt><dd className="mt-1 break-words font-semibold">{record.customer?.name || "Customer"}</dd></div><div className="min-w-0"><dt className="text-slate-500">Driver / vehicle</dt><dd className="mt-1 break-words font-semibold">{record.driver?.name || "—"} · {record.vehicle?.name || "Vehicle"}</dd></div><div><dt className="text-slate-500">Method</dt><dd className="mt-1 font-semibold">{record.paymentMethod === "online" ? "Online / Razorpay" : "Cash on delivery"}</dd></div><div><dt className="text-slate-500">Distance</dt><dd className="mt-1 font-semibold">{record.route?.distanceKm ?? "—"} km</dd></div></dl>
+                  <div className="rounded-xl bg-slate-50 p-3">{renderPaymentStatus(record)}</div>
+                  <div className="border-t border-slate-100 pt-3">{renderPaymentAction(record)}</div>
+                </article>)}
+              </div>
+              {paymentRecords.length === 0 && <p className="p-10 text-center text-sm text-slate-500">No completed delivery payments found.</p>}</>}</section>
           </div>
         )}
       </main>

@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { isAxiosError } from "axios";
 import {
   Activity,
+  AlertCircle,
   ArrowRight,
   CheckCircle2,
   ClipboardList,
@@ -21,11 +22,13 @@ import api from "../../services/api";
 import {
   useDriverJobs,
   getDriverError,
-  statusLabel,
   formatDriverPrice,
-  type DriverJob,
+  activeStatuses,
 } from "../../hooks/useDriverJobs";
 import DriverOfferNotification from "../../components/driver/DriverOfferNotification";
+import DriverJobCard from "../../components/driver/DriverJobCard";
+import DriverLiveLocationControl from "../../components/driver/DriverLiveLocationControl";
+import { useDriverJobActions } from "../../hooks/useDriverJobActions";
 
 type Availability = "offline" | "online" | "busy";
 type ApprovalStatus = "pending" | "approved" | "rejected" | "suspended";
@@ -47,28 +50,6 @@ interface DriverOverviewSummary {
   earningsValue: number;
 }
 
-const ACTIVE_STATUSES = [
-  "accepted",
-  "arriving_at_pickup",
-  "arrived_at_pickup",
-  "picked_up",
-  "in_transit",
-  "arrived_at_drop",
-];
-
-function vehicleOf(job: DriverJob) {
-  if (job.vehicle && typeof job.vehicle === "object" && job.vehicle.name) return job.vehicle.name;
-  return typeof job.vehicle === "string" && job.vehicle ? job.vehicle : "—";
-}
-
-function dateOf(value?: string) {
-  if (!value) return "—";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? "—"
-    : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(date);
-}
-
 export default function DriverDashboard() {
   const { user } = useAuth();
   const {
@@ -77,6 +58,7 @@ export default function DriverDashboard() {
     loading: jobsLoading,
     error: jobsError,
     loadJobs,
+    refreshing,
   } = useDriverJobs();
 
   const [profile, setProfile] = useState<DriverProfileSummary | null>(null);
@@ -189,7 +171,11 @@ export default function DriverDashboard() {
     void loadOverviewExtras();
   }, [loadOverviewExtras]);
 
-  const activeJobs = useMemo(() => jobs.filter((job) => ACTIVE_STATUSES.includes(job.status)), [jobs]);
+  const activeJobs = useMemo(() => jobs.filter(job => activeStatuses.includes(job.status)), [jobs]);
+  const refreshAssignment = useCallback(async () => {
+    await Promise.all([loadProfile(), loadOverviewExtras()]);
+  }, [loadProfile, loadOverviewExtras]);
+  const actions = useDriverJobActions(loadJobs, refreshAssignment);
   // "Upcoming" = pending offers plus jobs assigned to the driver that still need a response.
   const upcomingJobs = useMemo(() => {
     const seen = new Set<string>();
@@ -199,7 +185,6 @@ export default function DriverDashboard() {
       return true;
     });
   }, [jobs, offers]);
-  const currentJob = activeJobs[0];
 
   const stats = useMemo(
     () => [
@@ -216,10 +201,13 @@ export default function DriverDashboard() {
       profile.approvalStatus === "approved" &&
       profile.isActive &&
       new Date(profile.licenseExpiry) > new Date() &&
-      profile.availability !== "busy"
+      profile.availability !== "busy" &&
+      activeJobs.length === 0 &&
+      !jobsLoading &&
+      actions.busyJobId === null
   );
 
-  const currentAvailability = profile?.availability || "offline";
+  const currentAvailability = activeJobs.length > 0 ? "busy" : profile?.availability || "offline";
 
   async function toggleAvailability() {
     if (!profile || !canToggle || presenceBusy) return;
@@ -259,7 +247,7 @@ export default function DriverDashboard() {
     currentAvailability === "online" ? "lgp-pill-green" : currentAvailability === "busy" ? "lgp-pill-amber" : "lgp-pill-grey";
 
   return (
-    <main className="lgp">
+    <main className="lgp sdj-workspace">
       {user?.role === "driver" && user.id && (
         <DriverOfferNotification key={user.id} offers={offers} />
       )}
@@ -312,6 +300,8 @@ export default function DriverDashboard() {
       )}
 
       {message && <div role="status" className="lgp-success">{message}</div>}
+      {actions.actionError && <div role="alert" className="sdj-feedback sdj-feedback-error"><AlertCircle aria-hidden="true" />{actions.actionError}</div>}
+      {actions.successMessage && <div role="status" className="sdj-feedback sdj-feedback-success"><CheckCircle2 aria-hidden="true" />{actions.successMessage}</div>}
 
       {profileMissing && (
         <section className="lgp-card lgp-callout">
@@ -322,6 +312,26 @@ export default function DriverDashboard() {
           <Link to="/driver/onboarding" className="lgp-btn lgp-btn-primary">Complete profile <ArrowRight aria-hidden="true" /></Link>
         </section>
       )}
+
+      <section className="sdj-section" aria-labelledby="driver-current-job">
+        <div className="sdj-section-title">
+          <h2 id="driver-current-job">Current delivery{activeJobs.length > 1 ? " jobs" : ""}</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" className="lgp-link" disabled={refreshing || jobsLoading || actions.busyJobId !== null} onClick={() => void loadJobs(true)}>Refresh jobs</button>
+            <Link to="/driver/jobs" className="lgp-link">All jobs <ArrowRight aria-hidden="true" /></Link>
+          </div>
+        </div>
+        {jobsLoading ? <div className="lgp-card lgp-skeletons"><span /><span /></div> : activeJobs.length === 0 ? (
+          <div className="lgp-card lgp-empty lgp-empty-sm"><Truck aria-hidden="true" /><p>No job in progress</p><small>Accepted deliveries will appear here.</small></div>
+        ) : (
+          <>
+            {activeJobs.map(job => <DriverJobCard key={job._id} job={job} actions={actions} />)}
+            <div className="sdj-gps-list">
+              {activeJobs.map(job => <DriverLiveLocationControl key={job._id} bookingId={job._id} bookingCode={job.bookingCode} status={job.status} />)}
+            </div>
+          </>
+        )}
+      </section>
 
       <section className="lgp-stats" aria-label="Driving summary">
         {stats.map(({ label, value, icon: Icon, tone, loading }) => (
@@ -335,99 +345,20 @@ export default function DriverDashboard() {
         ))}
       </section>
 
-      <div className="lgd-split">
-        <section className="lgp-card" aria-labelledby="driver-current-job">
-          <header className="lgp-card-head">
-            <h2 id="driver-current-job">Current Job</h2>
-            {currentJob && <span className="lgp-pill lgp-pill-blue">In Progress</span>}
-          </header>
-
-          {jobsLoading ? (
-            <div className="lgp-skeletons"><span /><span /></div>
-          ) : !currentJob ? (
-            <div className="lgp-empty lgp-empty-sm">
-              <Truck aria-hidden="true" />
-              <p>No job in progress</p>
-              <small>Accepted deliveries will appear here.</small>
-              <Link to="/driver/jobs" className="lgp-btn lgp-btn-ghost">Open My Jobs</Link>
-            </div>
-          ) : (
-            <div className="lgd-current">
-              <ol className="lgd-timeline">
-                <li>
-                  <span className="lgd-dot lgd-dot-a" />
-                  <div>
-                    <strong>{currentJob.pickup?.address || "Pickup unavailable"}</strong>
-                    <small>Pickup</small>
-                  </div>
-                </li>
-                <li>
-                  <span className="lgd-dot lgd-dot-b" />
-                  <div>
-                    <strong>{currentJob.drop?.address || "Drop unavailable"}</strong>
-                    <small>Drop{typeof currentJob.route?.durationMinutes === "number" ? ` · Est. ${currentJob.route.durationMinutes} min` : ""}</small>
-                  </div>
-                </li>
-              </ol>
-              <div className="lgd-mini-map" aria-hidden="true">
-                <svg viewBox="0 0 220 160" preserveAspectRatio="xMidYMid slice">
-                  <rect width="220" height="160" fill="#e9eef3" />
-                  <path className="lgb-map-road" d="M-10 110 L60 80 L110 100 L230 40" />
-                  <path className="lgb-map-road" d="M40 -10 L70 70 L50 170" />
-                  <path className="lgb-map-road" d="M150 -10 L130 70 L180 170" />
-                  <path className="lgb-map-route" d="M52 40 C 80 56, 76 82, 108 92 S 150 100, 170 124" />
-                  <g className="lgb-map-pin lgb-map-pin-a"><circle cx="52" cy="40" r="7" /><circle cx="52" cy="40" r="2.8" /></g>
-                  <g className="lgb-map-pin lgb-map-pin-b"><circle cx="170" cy="124" r="7" /><circle cx="170" cy="124" r="2.8" /></g>
-                </svg>
-              </div>
-              <div className="lgd-current-foot">
-                <span><small>Status</small><strong>{statusLabel(currentJob.status)}</strong></span>
-                <span><small>Fare</small><strong>{formatDriverPrice(currentJob.fare?.finalFare ?? currentJob.fare?.estimatedFare)}</strong></span>
-                <Link to="/driver/jobs" className="lgp-btn lgp-btn-primary">View Details</Link>
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section className="lgp-card" aria-labelledby="driver-upcoming">
-          <header className="lgp-card-head">
-            <h2 id="driver-upcoming">Upcoming Jobs</h2>
-            <Link to="/driver/jobs" className="lgp-link">All jobs <ArrowRight aria-hidden="true" /></Link>
-          </header>
-
-          {jobsLoading ? (
-            <div className="lgp-skeletons"><span /><span /><span /></div>
-          ) : upcomingJobs.length === 0 ? (
-            <div className="lgp-empty lgp-empty-sm">
-              <ClipboardList aria-hidden="true" />
-              <p>No upcoming jobs</p>
-              <small>New assignments waiting for your response will show here.</small>
-            </div>
-          ) : (
-            <div className="lgp-table-wrap">
-              <table className="lgp-table">
-                <thead>
-                  <tr><th>Job ID</th><th>Route</th><th>Vehicle</th><th>Date</th><th>Action</th></tr>
-                </thead>
-                <tbody>
-                  {upcomingJobs.slice(0, 5).map((job) => (
-                    <tr key={job._id}>
-                      <td data-label="Job ID"><strong>#{job.bookingCode || job._id.slice(-6).toUpperCase()}</strong></td>
-                      <td data-label="Route" className="lgp-route-cell">
-                        <span><b>From</b>{job.pickup?.address || "—"}</span>
-                        <span><b>To</b>{job.drop?.address || "—"}</span>
-                      </td>
-                      <td data-label="Vehicle">{vehicleOf(job)}</td>
-                      <td data-label="Date">{dateOf(job.createdAt)}</td>
-                      <td data-label="Action"><Link to="/driver/jobs" className="lgp-chip lgp-chip-accent">View</Link></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
+      <section className="sdj-section" aria-labelledby="driver-upcoming">
+        <div className="sdj-section-title">
+          <h2 id="driver-upcoming">Upcoming Jobs</h2>
+          <Link to="/driver/jobs" className="lgp-link">All jobs <ArrowRight aria-hidden="true" /></Link>
+        </div>
+        {jobsLoading ? <div className="lgp-card lgp-skeletons"><span /><span /></div> : upcomingJobs.length === 0 ? (
+          <div className="lgp-card lgp-empty lgp-empty-sm"><ClipboardList aria-hidden="true" /><p>No upcoming jobs</p><small>New requests and assignments will appear here.</small></div>
+        ) : (
+          <>
+            {upcomingJobs.slice(0, 3).map(job => <DriverJobCard key={job._id} job={job} actions={actions} isOffer={job.status === "pending"} />)}
+            {upcomingJobs.length > 3 && <Link to="/driver/jobs" className="lgp-link">View all {upcomingJobs.length} upcoming jobs <ArrowRight aria-hidden="true" /></Link>}
+          </>
+        )}
+      </section>
 
       <section className="lgp-duo">
         <Link to="/driver/reviews" className="lgp-card lgp-link-card">

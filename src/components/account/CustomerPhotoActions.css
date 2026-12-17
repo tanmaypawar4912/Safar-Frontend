@@ -1,0 +1,12 @@
+.safar-photo-control { display: grid; min-width: 0; gap: 6px; margin: -6px 0 18px; }
+.safar-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.safar-photo-control .lgp-btn { min-height: 42px; gap: 7px; font-size: 12px; padding-inline: 12px; }
+.safar-photo-control .safar-photo-remove { color: #a33b32; background: #fff3ef; border: 1px solid #efd2c9; }
+.safar-photo-control small { font-size: 11px; color: var(--lg-muted, #667085); }
+.safar-photo-control p { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.safar-photo-control .safar-photo-error { color: #a33b32; }
+.safar-photo-control .safar-photo-notice { color: #17613f; }
+@media (max-width: 520px) {
+  .safar-photo-control .lgp-btn { min-height: 44px; }
+  .safar-photo-actions { gap: 6px; }
+}

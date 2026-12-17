@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, CalendarDays, CheckCircle2, Clock3, RefreshCw, Wallet } from "lucide-react";
+import { AlertCircle, Banknote, CalendarDays, Clock3, RefreshCw, Wallet } from "lucide-react";
 import api from "../../services/api";
 
 type FinancialSummary = {
   driverEarningsAccruedRupees?: number;
+  driverEarningsPayableRupees?: number;
+  driverEarningsRetainedCodRupees?: number;
+  codCashCollectedByDriversRupees?: number;
   driverEarningsEligibleForSettlementRupees?: number;
   driverEarningsAwaitingCustomerPaymentRupees?: number;
-  estimatedNetSettlementRupees?: number;
+  pendingPayoutRupees?: number;
+  paidPayoutRupees?: number;
   platformCommissionEarnedRupees?: number;
   codCommissionOutstandingRupees?: number;
-  codCommissionReceivableRupees?: number;
   onlinePaymentsReceivedRupees?: number;
 };
 type Settlement = {
@@ -23,7 +26,9 @@ type Settlement = {
 };
 
 const money = (value?: number) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(Number(value || 0));
+  typeof value === "number" && Number.isFinite(value)
+    ? new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value)
+    : "—";
 const dateLabel = (value?: string) => {
   if (!value) return "—";
   const date = new Date(value);
@@ -50,19 +55,25 @@ export default function DriverEarning() {
 
       // Keep the main earnings view available even when the optional settlement
       // summary endpoint is temporarily unavailable.
-      let codCommissionOutstandingRupees = 0;
+      let settlementSummary: Pick<FinancialSummary,
+        "pendingPayoutRupees" | "paidPayoutRupees" | "codCommissionOutstandingRupees"> = {};
       try {
-        const settlementSummaryResult = await api.get("/settlements/driver/summary");
-        codCommissionOutstandingRupees = Number(
-          settlementSummaryResult.data?.summary?.codCommissionOutstandingRupees || 0
-        );
+        const result = await api.get("/settlements/driver/summary");
+        if (result.data?.success) {
+          const value = result.data.summary || {};
+          settlementSummary = {
+            pendingPayoutRupees: value.pendingPayoutRupees,
+            paidPayoutRupees: value.paidPayoutRupees,
+            codCommissionOutstandingRupees: value.codCommissionOutstandingRupees,
+          };
+        }
       } catch {
-        // The accrued and eligible figures are still available from the ledger.
+        // Unknown settlement balances must not be presented as zero.
       }
 
       setSummary({
         ...(financialResult.data.summary || {}),
-        codCommissionOutstandingRupees,
+        ...settlementSummary,
       });
       setSettlements(Array.isArray(settlementResult.data?.settlements) ? settlementResult.data.settlements : []);
     } catch (requestError: unknown) {
@@ -77,11 +88,19 @@ export default function DriverEarning() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // The raw ledger allocations are available on both the old and new APIs.
+  // Sum integer paise to avoid rounding errors or adding COD twice after deployment.
+  const totalEarned = typeof summary?.driverEarningsPayableRupees === "number"
+    && typeof summary?.driverEarningsRetainedCodRupees === "number"
+    ? (Math.round(summary.driverEarningsPayableRupees * 100)
+      + Math.round(summary.driverEarningsRetainedCodRupees * 100)) / 100
+    : summary?.driverEarningsAccruedRupees;
+
   const cards = [
-    { label: "Total earned", value: money(summary?.driverEarningsAccruedRupees), icon: Wallet, tone: "blue" },
-    { label: "Eligible for settlement", value: money(summary?.driverEarningsEligibleForSettlementRupees), icon: CheckCircle2, tone: "green" },
-    { label: "Awaiting customer payment", value: money(summary?.driverEarningsAwaitingCustomerPaymentRupees), icon: Clock3, tone: "amber" },
-    { label: "Estimated net settlement", value: money(summary?.estimatedNetSettlementRupees), icon: CalendarDays, tone: "orange" },
+    { label: "Total earned", value: money(totalEarned), icon: Wallet, tone: "blue" },
+    { label: "COD earnings", value: money(summary?.driverEarningsRetainedCodRupees), icon: Banknote, tone: "green" },
+    { label: "Awaiting online payment", value: money(summary?.driverEarningsAwaitingCustomerPaymentRupees), icon: Clock3, tone: "amber" },
+    { label: "Pending payout", value: money(summary?.pendingPayoutRupees), icon: CalendarDays, tone: "orange" },
   ];
 
   return (
@@ -94,6 +113,10 @@ export default function DriverEarning() {
       </header>
 
       {error && <div role="alert" className="lgp-alert lgp-alert-block"><AlertCircle aria-hidden="true" />{error}</div>}
+
+      {!loading && summary && typeof summary.pendingPayoutRupees !== "number" && (
+        <p role="status" className="text-sm text-slate-500">Settlement balances are temporarily unavailable. Refresh to check pending payouts and COD commission.</p>
+      )}
 
       <section className="lgp-stats" aria-label="Earnings summary">
         {cards.map(({ label, value, icon: Icon, tone }) => (
@@ -108,13 +131,17 @@ export default function DriverEarning() {
         <header className="lgp-card-head"><div><h2>Financial breakdown</h2><p>Values are sourced from your server-side financial ledger, not gross booking fares.</p></div></header>
         {loading ? <p className="p-5 text-sm text-slate-500">Loading financial summary…</p> : (
           <dl className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div><dt className="text-sm text-slate-500">Online earnings (all time)</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.driverEarningsPayableRupees)}</dd></div>
+            <div><dt className="text-sm text-slate-500">Online earnings with captured payment</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.driverEarningsEligibleForSettlementRupees)}</dd><p className="text-xs text-slate-500">Lifetime total, includes prior settlements</p></div>
+            <div><dt className="text-sm text-slate-500">Gross online payments received</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.onlinePaymentsReceivedRupees)}</dd></div>
+            <div><dt className="text-sm text-slate-500">Gross COD cash collected</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.codCashCollectedByDriversRupees)}</dd></div>
             <div><dt className="text-sm text-slate-500">Platform commission recorded</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.platformCommissionEarnedRupees)}</dd></div>
-            <div><dt className="text-sm text-slate-500">Online payments received</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.onlinePaymentsReceivedRupees)}</dd></div>
             <div><dt className="text-sm text-slate-500">Outstanding COD commission</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.codCommissionOutstandingRupees)}</dd></div>
+            <div><dt className="text-sm text-slate-500">Paid payouts</dt><dd className="mt-1 text-xl font-extrabold">{money(summary?.paidPayoutRupees)}</dd></div>
           </dl>
         )}
         <p className="border-t border-slate-100 px-5 py-4 text-xs leading-5 text-slate-500">
-          Earnings are calculated using the configured vehicle commission rules. Online earnings become payout-eligible after customer payment is captured. COD commission offsets are reflected in settlement calculations.
+          Total earned includes online and COD delivery earnings recorded after commission. COD earnings are the delivery allocation; actual cash collection is shown separately. Pending payout is the net amount in generated settlement batches awaiting payment, not lifetime online earnings. Older bookings without ledger entries are not automatically included.
         </p>
       </section>
 

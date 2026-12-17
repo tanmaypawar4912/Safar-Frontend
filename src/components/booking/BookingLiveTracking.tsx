@@ -306,6 +306,8 @@ export default function BookingLiveTracking({
   useEffect(() => {
     if (
       !hasLocation ||
+      !shouldPoll ||
+      terminal ||
       !mapContainerRef.current
     ) {
       return;
@@ -348,12 +350,26 @@ export default function BookingLiveTracking({
     markerRef.current = driverMarker;
     accuracyCircleRef.current = accuracyCircle;
 
+    // Sidebar expansion and responsive card widths can resize the map
+    // without triggering a window resize event.
+    let resizeFrame = 0;
     const resizeTimer = window.setTimeout(() => {
-      map.invalidateSize();
+      map.invalidateSize({ pan: false });
     }, 100);
+    const resizeObserver = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          window.cancelAnimationFrame(resizeFrame);
+          resizeFrame = window.requestAnimationFrame(() => {
+            map.invalidateSize({ pan: false });
+          });
+        })
+      : null;
+    resizeObserver?.observe(mapContainerRef.current);
 
     return () => {
       window.clearTimeout(resizeTimer);
+      window.cancelAnimationFrame(resizeFrame);
+      resizeObserver?.disconnect();
 
       map.remove();
 
@@ -364,6 +380,8 @@ export default function BookingLiveTracking({
   }, [
     bookingId,
     hasLocation,
+    shouldPoll,
+    terminal,
   ]);
 
   // Update the existing driver marker without recreating the map.
@@ -414,24 +432,23 @@ export default function BookingLiveTracking({
 
   return (
     <section
-      className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+      className="safar-booking-card safar-booking-live"
       aria-label="Live driver tracking"
     >
       {/* Header */}
-      <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:p-6">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+      <div className="safar-booking-live-header">
+        <div className="safar-booking-card-heading">
+          <span className="safar-booking-icon safar-booking-icon--gps">
             <Navigation className="h-5 w-5" />
           </span>
 
           <div>
-            <h2 className="text-lg font-black tracking-tight text-slate-900">
+            <h2>
               Live driver location
             </h2>
 
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              Driver location updates automatically while the
-              assigned driver is sharing GPS.
+            <p>
+              Updates while the assigned driver shares GPS.
             </p>
           </div>
         </div>
@@ -441,7 +458,7 @@ export default function BookingLiveTracking({
             type="button"
             onClick={refreshLocation}
             disabled={loading}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:border-blue-200 hover:bg-blue-50 disabled:opacity-50"
+            className="safar-booking-button safar-booking-refresh-location"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${
@@ -453,9 +470,9 @@ export default function BookingLiveTracking({
         )}
       </div>
 
-      <div className="p-4 sm:p-6">
+      <div className="safar-booking-live-body">
         {terminal ? (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm text-slate-600">
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-600">
             <p className="font-bold text-slate-900">
               Tracking has stopped
             </p>
@@ -469,7 +486,7 @@ export default function BookingLiveTracking({
             </p>
           </div>
         ) : !shouldPoll ? (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5">
             <p className="font-extrabold text-amber-900">
               Live tracking will start after driver acceptance
             </p>
@@ -542,7 +559,7 @@ export default function BookingLiveTracking({
                 </div>
 
                 {/* Coordinates and accuracy */}
-                <div className="mt-3 flex flex-col justify-between gap-2 text-xs text-slate-500 sm:flex-row sm:items-center">
+                <div className="safar-booking-gps-meta">
                   <span className="inline-flex flex-wrap items-center gap-2">
                     <MapPin className="h-3.5 w-3.5 text-blue-700" />
 
@@ -568,15 +585,10 @@ export default function BookingLiveTracking({
                 </div>
 
                 {/* Explanation of GPS accuracy */}
-                <div className="mt-3 flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-5 text-blue-900">
-                  <Crosshair className="mt-0.5 h-4 w-4 shrink-0" />
-
-                  <p>
-                    The orange circle represents the reported GPS
-                    accuracy radius. Smaller radius generally
-                    means a more precise device reading.
-                  </p>
-                </div>
+                <details className="safar-booking-gps-help">
+                  <summary><Crosshair aria-hidden="true" /> GPS accuracy explained</summary>
+                  <p>The orange circle represents the reported GPS accuracy radius. Smaller radius generally means a more precise device reading.</p>
+                </details>
 
                 {!isFresh && (
                   <p className="mt-3 rounded-xl bg-amber-50 p-3 text-xs leading-5 text-amber-900">
@@ -588,7 +600,7 @@ export default function BookingLiveTracking({
                 )}
               </>
             ) : (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5">
                 <p className="font-extrabold text-slate-900">
                   {tracking?.reason === "waiting_for_driver"
                     ? "Waiting for driver acceptance"
@@ -617,7 +629,7 @@ export default function BookingLiveTracking({
         )}
 
         {/* Privacy notice */}
-        <div className="mt-4 flex items-start gap-2 text-[11px] leading-5 text-slate-400">
+        <div className="safar-booking-fine-print safar-booking-privacy-inline">
           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
 
           Only the customer who owns this booking, the assigned

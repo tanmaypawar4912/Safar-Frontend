@@ -46,6 +46,7 @@ import AdminEnterpriseEnquiries from "./pages/admin/AdminEnterpriseEnquiries";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import DashboardLayout from "./components/layout/DashboardLayout";
 import ScrollToTop from "./components/routing/ScrollToTop";
+import CustomerReviewNotification from "./components/customer/CustomerReviewNotification";
 
 type WorkspaceRole = "customer" | "driver" | "admin";
 
@@ -67,6 +68,7 @@ function App() {
   return (
     <>
       <ScrollToTop />
+      <CustomerReviewNotification />
       <Routes>
       {/* Public routes */}
       <Route path="/" element={<Home />} />

@@ -1,0 +1,96 @@
+/* Customer overview and My Orders only. Preserve the existing responsive table. */
+.lgp .lgp-table.safar-customer-orders tr.safar-order--active {
+  background: #edf5ff;
+}
+.lgp .lgp-table.safar-customer-orders tr.safar-order--pending {
+  background: #fff4dd;
+}
+.lgp .lgp-table.safar-customer-orders tr.safar-order--active:hover {
+  background: #e2efff;
+}
+.lgp .lgp-table.safar-customer-orders tr.safar-order--pending:hover {
+  background: #ffedc7;
+}
+.lgp .lgp-table.safar-customer-orders tr.safar-order--completed {
+  background: #f9faf5;
+}
+.lgp .lgp-table.safar-customer-orders tr.safar-order--cancelled {
+  background: #fcf7f4;
+}
+.lgp .lgp-table.safar-customer-orders tr.safar-order--active td:first-child {
+  box-shadow: inset 4px 0 #3975be;
+}
+.lgp .lgp-table.safar-customer-orders tr.safar-order--pending td:first-child {
+  box-shadow: inset 4px 0 #b7791f;
+}
+.safar-order-id {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.safar-order-activity {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 750;
+  color: #235995;
+}
+.safar-order-activity > span {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.safar-order--pending .safar-order-activity {
+  color: #865500;
+}
+.safar-order-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-align: left;
+}
+.safar-order-status svg { flex: none; }
+.safar-order-status--active { background: #d6e7ff; color: #174783; }
+.safar-order-status--pending { background: #ffe9ad; color: #795000; }
+.safar-order-status--completed { background: #dff3e7; color: #17613f; }
+.safar-order-status--cancelled { background: #f8e0dc; color: #9a3830; }
+.lgp .lgp-table.safar-customer-orders .safar-order-track {
+  gap: 5px;
+  background: #235995;
+  color: #fff;
+}
+.lgp .lgp-table.safar-customer-orders .safar-order-track:hover {
+  background: #184578;
+}
+.lgp .lgp-table.safar-customer-orders .safar-order-view {
+  background: transparent;
+  border: 1px solid #d7dcd4;
+  color: #405248;
+}
+@media (max-width: 720px) {
+  .lgp .lgp-table.safar-customer-orders tr.safar-order--active {
+    border-color: #a8c9ee;
+    border-left: 4px solid #3975be;
+  }
+  .lgp .lgp-table.safar-customer-orders tr.safar-order--pending {
+    border-color: #e8cb8d;
+    border-left: 4px solid #b7791f;
+  }
+  .lgp .lgp-table.safar-customer-orders tr.safar-order--active td:first-child,
+  .lgp .lgp-table.safar-customer-orders tr.safar-order--pending td:first-child {
+    box-shadow: none;
+  }
+  .safar-order-activity { justify-content: flex-end; }
+  .lgp .lgp-table.safar-customer-orders td { min-width: 0; overflow-wrap: anywhere; }
+  .lgp .lgp-table.safar-customer-orders .safar-order-track,
+  .lgp .lgp-table.safar-customer-orders .safar-order-view { min-height: 40px; }
+}
