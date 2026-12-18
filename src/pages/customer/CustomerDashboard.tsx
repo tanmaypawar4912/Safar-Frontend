@@ -45,7 +45,7 @@ function formatDate(value?: string) {
 }
 function formatCurrency(value?: number | null) {
   const amount = typeof value === "number" && Number.isFinite(value) ? value : 0;
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount);
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(amount);
 }
 function getErrorMessage(error: unknown, fallback: string) {
   if (isAxiosError(error)) {
@@ -61,7 +61,9 @@ export default function CustomerDashboard() {
   const [totalBookings, setTotalBookings] = useState(0);
   const [deliveredCount, setDeliveredCount] = useState(0);
   const [cancelledCount, setCancelledCount] = useState(0);
-  const [totalSpent, setTotalSpent] = useState(0);
+  const [spending, setSpending] = useState<{
+    totalSpent: number; outstanding: number; bookingValue: number; needsReview: number;
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pageError, setPageError] = useState("");
@@ -82,7 +84,7 @@ export default function CustomerDashboard() {
 
       const [allRes, deliveredRes, cancelledRes, activeRes] = await Promise.all([
         api.get("/bookings/my", { params: { page: 1, limit: 10 } }),
-        api.get("/bookings/my", { params: { page: 1, limit: 50, status: "delivered" } }).catch(() => null),
+        api.get("/bookings/my", { params: { page: 1, limit: 1, status: "delivered", summary: "spending" } }).catch(() => null),
         api.get("/bookings/my", { params: { page: 1, limit: 1, status: "cancelled" } }).catch(() => null),
         api.get("/bookings/my", { params: { page: 1, limit: 5, status: "active" } }).catch(() => null),
       ]);
@@ -94,14 +96,13 @@ export default function CustomerDashboard() {
       setBookings([...new Map([...recent, ...active].map((item) => [item._id, item])).values()]);
       setTotalBookings(readTotal(allRes, recent.length));
 
+      setSpending(deliveredRes?.data?.spending ?? null);
       if (deliveredRes) {
         const delivered = readList(deliveredRes);
         setDeliveredCount(readTotal(deliveredRes, delivered.length));
-        setTotalSpent(delivered.reduce((sum, item) => sum + Number(item.fare?.finalFare ?? item.fare?.estimatedFare ?? 0), 0));
       } else {
         const delivered = recent.filter((item) => item.status === "delivered");
         setDeliveredCount(delivered.length);
-        setTotalSpent(delivered.reduce((sum, item) => sum + Number(item.fare?.finalFare ?? item.fare?.estimatedFare ?? 0), 0));
       }
       setCancelledCount(cancelledRes ? readTotal(cancelledRes, 0) : recent.filter((item) => item.status === "cancelled").length);
     } catch (error: unknown) { setPageError(getErrorMessage(error, "Unable to load your bookings.")); }
@@ -137,7 +138,7 @@ export default function CustomerDashboard() {
     { label: "Total Orders", value: dash(totalBookings), icon: ClipboardList, tone: "orange" },
     { label: "Active Orders", value: dash(activeCount), icon: Truck, tone: "amber" },
     { label: "Completed", value: dash(deliveredCount), icon: CheckCircle2, tone: "green" },
-    { label: "Total Spent", value: dash(formatCurrency(totalSpent)), icon: Wallet, tone: "orange" },
+    { label: "Total Spent", value: dash(spending ? formatCurrency(spending.totalSpent) : "—"), icon: Wallet, tone: "orange" },
   ] as const;
 
   return (
@@ -164,10 +165,18 @@ export default function CustomerDashboard() {
             <span className={`lgp-stat-icon lgp-tone-${tone}`}><Icon aria-hidden="true" /></span>
             <span className="lgp-stat-copy">
               <small>{label}</small>
-              <strong>{value}</strong>
+              <strong className="!whitespace-normal [overflow-wrap:anywhere]">{value}</strong>
             </span>
           </article>
         ))}
+      </section>
+
+      <section className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Delivered order payments">
+        {spending ? <>
+          <span>Delivered booking value <strong>{formatCurrency(spending.bookingValue)}</strong></span>
+          <span>Outstanding payment <strong>{formatCurrency(spending.outstanding)}</strong></span>
+          {spending.needsReview > 0 && <span>Payments needing review · {spending.needsReview}</span>}
+        </> : !loading && <span>Payment summary unavailable</span>}
       </section>
 
       <section className="lgp-banner" aria-label="Book a delivery">

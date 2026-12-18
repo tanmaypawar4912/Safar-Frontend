@@ -64,15 +64,15 @@ export default function BookingPaymentAction({
     );
   }
 
-  if (paymentMethod !== "online" || paymentStatus === "paid") return null;
+  if (paymentMethod !== "online" || paymentStatus !== "pending") return null;
 
   async function startPayment() {
     if (busy) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const response = await api.post<OrderResponse>(`/payments/${bookingId}/order`);
+      const response = await api.post<OrderResponse>(`/payments/${bookingId}/order`, { resumeOnly: true });
       const order = response.data;
-      if (order.alreadyPaid) { await onPaid(); return; }
+      if (order.alreadyPaid) { await onPaid(); setBusy(false); return; }
       if (!order.success || !order.keyId || !order.order?.id) {
         throw new Error(order.message || "Payment gateway did not return a valid order.");
       }
@@ -86,13 +86,13 @@ export default function BookingPaymentAction({
         key: order.keyId,
         amount: order.order.amount,
         currency: order.order.currency || "INR",
-        name: "LogiGo",
+        name: "Safar",
         description: `Delivery payment · ${order.bookingCode || bookingCode}`,
         order_id: order.order.id,
         prefill: { name: order.customerName || customerName },
         notes: { bookingCode: order.bookingCode || bookingCode },
         theme: { color: "#f97316" },
-        modal: { ondismiss: () => setNotice("Checkout closed. Your booking remains unpaid until payment is verified.") },
+        modal: { ondismiss: () => { setBusy(false); setNotice("Checkout closed. Check the payment status before retrying."); } },
         handler: async (payment) => {
           try {
             setBusy(true); setError(""); setNotice("Verifying payment securely…");
@@ -121,7 +121,6 @@ export default function BookingPaymentAction({
       const candidate = paymentError as { response?: { data?: { message?: string } }; message?: string };
       setError(candidate.response?.data?.message || candidate.message || "Unable to start payment.");
       setNotice("");
-    } finally {
       setBusy(false);
     }
   }
@@ -142,7 +141,7 @@ export default function BookingPaymentAction({
         {busy ? <RefreshCw className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
         {busy ? "Processing…" : "Pay now"}
       </button>
-      <p className="mt-2 text-[11px] leading-5 text-slate-500">Payment is marked paid only after LogiGo verifies the Razorpay signature and confirms the captured amount with the gateway.</p>
+      <p className="mt-2 text-[11px] leading-5 text-slate-500">Payment is marked paid only after Safar verifies the Razorpay signature and confirms the captured amount with the gateway.</p>
     </section>
   );
 }
