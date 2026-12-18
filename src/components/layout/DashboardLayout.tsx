@@ -106,7 +106,7 @@ function isActiveItem(
 
 function initials(name?: string | null) {
   return (
-    (name || "LogiGo User")
+    (name || "Safar User")
       .trim()
       .split(/\s+/)
       .filter(Boolean)
@@ -171,6 +171,8 @@ export default function DashboardLayout({
         key={item.to}
         to={item.to}
         onClick={() => setMobileMenuOpen(false)}
+        aria-label={item.label}
+        title={item.label}
         aria-current={active ? "page" : undefined}
         className={`lgs-link${active ? " is-active" : ""}`}
       >
@@ -239,7 +241,7 @@ export default function DashboardLayout({
         </nav>
 
         <div className="lgs-foot">
-          <Link to="/" className="lgs-link lgs-link-muted">
+          <Link to="/" aria-label="Public site" title="Public site" className="lgs-link lgs-link-muted">
             <ArrowUpRight aria-hidden="true" />
             <span>Public site</span>
           </Link>
@@ -247,6 +249,8 @@ export default function DashboardLayout({
           <button
             type="button"
             onClick={() => void handleLogout()}
+            aria-label="Logout"
+            title="Logout"
             className="lgs-link lgs-logout"
           >
             <LogOut aria-hidden="true" />

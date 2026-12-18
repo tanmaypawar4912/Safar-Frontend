@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Route, Routes } from "react-router";
 
+import PolicyPage from "./pages/public/PolicyPage";
 import Home from "./pages/public/Home";
 import PublicBooking from "./pages/public/PublicBooking";
 import Business from "./pages/public/Business";
@@ -10,43 +11,43 @@ import Register from "./pages/auth/Register";
 import ForgotPassword from "./pages/auth/ForgotPassword";
 import ResetPassword from "./pages/auth/ResetPassword";
 
-import CustomerDashboard from "./pages/customer/CustomerDashboard";
-import CustomerProfile from "./pages/customer/CustomerProfile";
-import BookDelivery from "./pages/customer/BookDelivery";
-import MyOrders from "./pages/customer/MyOrders";
-import BookingDetails from "./pages/customer/BookingDetails";
-import CustomerReviews from "./pages/customer/CustomerReviews";
-import CustomerComplaints from "./pages/customer/CustomerComplaints";
-
-import DriverDashboard from "./pages/driver/DriverDashboard";
-import DriverProfile from "./pages/driver/DriverProfile";
-import DriverOnboarding from "./pages/driver/DriverOnboarding";
-import DriverVerification from "./pages/driver/DriverVerification";
-import DriverJobs from "./pages/driver/DriverJobs";
-import DriverVehicleDetails from "./pages/driver/DriverVehicleDetails";
-import DriverDocuments from "./pages/driver/DriverDocuments";
-import DriverReviews from "./pages/driver/DriverReviews";
-import DriverCompleted from "./pages/driver/DriverCompleted";
-import DriverEarning from "./pages/driver/DriverEarning";
-
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminDriverApprovals from "./pages/admin/AdminDriverApprovals";
-import AdminDriverActivity from "./pages/admin/AdminDriverActivity";
-import AdminDrivers from "./pages/admin/AdminDrivers";
-import AdminBookings from "./pages/admin/AdminBookings";
-import AdminCustomers from "./pages/admin/AdminCustomers";
-import AdminVehicles from "./pages/admin/AdminVehicles";
-import AdminPricing from "./pages/admin/AdminPricing";
-import AdminComplaints from "./pages/admin/AdminComplaints";
-import AdminReviews from "./pages/admin/AdminReviews";
-import AdminSettings from "./pages/admin/AdminSettings";
-import AdminPayments from "./pages/admin/AdminPayments";
-import AdminEnterpriseEnquiries from "./pages/admin/AdminEnterpriseEnquiries";
-
 import ProtectedRoute from "./routes/ProtectedRoute";
 import DashboardLayout from "./components/layout/DashboardLayout";
 import ScrollToTop from "./components/routing/ScrollToTop";
 import CustomerReviewNotification from "./components/customer/CustomerReviewNotification";
+
+const CustomerDashboard = lazy(() => import("./pages/customer/CustomerDashboard"));
+const CustomerProfile = lazy(() => import("./pages/customer/CustomerProfile"));
+const BookDelivery = lazy(() => import("./pages/customer/BookDelivery"));
+const MyOrders = lazy(() => import("./pages/customer/MyOrders"));
+const BookingDetails = lazy(() => import("./pages/customer/BookingDetails"));
+const CustomerReviews = lazy(() => import("./pages/customer/CustomerReviews"));
+const CustomerComplaints = lazy(() => import("./pages/customer/CustomerComplaints"));
+
+const DriverDashboard = lazy(() => import("./pages/driver/DriverDashboard"));
+const DriverProfile = lazy(() => import("./pages/driver/DriverProfile"));
+const DriverOnboarding = lazy(() => import("./pages/driver/DriverOnboarding"));
+const DriverVerification = lazy(() => import("./pages/driver/DriverVerification"));
+const DriverJobs = lazy(() => import("./pages/driver/DriverJobs"));
+const DriverVehicleDetails = lazy(() => import("./pages/driver/DriverVehicleDetails"));
+const DriverDocuments = lazy(() => import("./pages/driver/DriverDocuments"));
+const DriverReviews = lazy(() => import("./pages/driver/DriverReviews"));
+const DriverCompleted = lazy(() => import("./pages/driver/DriverCompleted"));
+const DriverEarning = lazy(() => import("./pages/driver/DriverEarning"));
+
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminDriverApprovals = lazy(() => import("./pages/admin/AdminDriverApprovals"));
+const AdminDriverActivity = lazy(() => import("./pages/admin/AdminDriverActivity"));
+const AdminDrivers = lazy(() => import("./pages/admin/AdminDrivers"));
+const AdminBookings = lazy(() => import("./pages/admin/AdminBookings"));
+const AdminCustomers = lazy(() => import("./pages/admin/AdminCustomers"));
+const AdminVehicles = lazy(() => import("./pages/admin/AdminVehicles"));
+const AdminPricing = lazy(() => import("./pages/admin/AdminPricing"));
+const AdminComplaints = lazy(() => import("./pages/admin/AdminComplaints"));
+const AdminReviews = lazy(() => import("./pages/admin/AdminReviews"));
+const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
+const AdminPayments = lazy(() => import("./pages/admin/AdminPayments"));
+const AdminEnterpriseEnquiries = lazy(() => import("./pages/admin/AdminEnterpriseEnquiries"));
 
 type WorkspaceRole = "customer" | "driver" | "admin";
 
@@ -59,7 +60,11 @@ function WorkspaceRoute({
 }) {
   return (
     <ProtectedRoute allowedRoles={[role]}>
-      <DashboardLayout role={role}>{children}</DashboardLayout>
+      <DashboardLayout role={role}>
+        <Suspense fallback={<p role="status" className="p-5">Loading workspace…</p>}>
+          {children}
+        </Suspense>
+      </DashboardLayout>
     </ProtectedRoute>
   );
 }
@@ -72,6 +77,9 @@ function App() {
       <Routes>
       {/* Public routes */}
       <Route path="/" element={<Home />} />
+      <Route path="/disclaimer" element={<PolicyPage policy="disclaimer" />} />
+      <Route path="/privacy-policy" element={<PolicyPage policy="privacy" />} />
+      <Route path="/terms-and-conditions" element={<PolicyPage policy="terms" />} />
       <Route path="/book" element={<PublicBooking />} />
       <Route path="/business" element={<Business />} />
 

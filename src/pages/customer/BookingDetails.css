@@ -300,3 +300,10 @@
 @media (prefers-reduced-motion: reduce) {
   .safar-booking-progress-fill, .safar-booking-progress-truck, .safar-booking-disclosure svg { transition: none; }
 }
+
+@media (min-width: 1024px) {
+  .safar-booking-finished .safar-booking-route-column {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    align-items: start;
+  }
+}

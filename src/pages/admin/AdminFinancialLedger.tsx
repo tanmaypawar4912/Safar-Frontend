@@ -4,7 +4,7 @@ import api from "../../services/api";
 
 type Entry = { _id: string; bookingCode: string; entryType: string; amountRupees: number; paymentMethod?: string; sourceReference?: string; sourceRef?: string; occurredAt: string; driver?: { name?: string } | null; vehicle?: { name?: string } | null };
 type PageInfo = { page: number; limit: number; total: number; pages: number };
-const entryLabels: Record<string,string> = { platform_commission_earned: "LogiGo commission earned", driver_earning_payable: "Driver earning payable", driver_earning_retained_cod: "Driver earning retained from COD", online_payment_received: "Online payment received", cod_cash_collected_by_driver: "COD cash collected by driver", cod_commission_receivable: "COD commission receivable" };
+const entryLabels: Record<string,string> = { platform_commission_earned: "Safar commission earned", driver_earning_payable: "Driver earning payable", driver_earning_retained_cod: "Driver earning retained from COD", online_payment_received: "Online payment received", cod_cash_collected_by_driver: "COD cash collected by driver", cod_commission_receivable: "COD commission receivable" };
 const money = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value || 0);
 export default function AdminFinancialLedger() {
   const [entries,setEntries] = useState<Entry[]>([]); const [page,setPage] = useState(1); const [pagination,setPagination] = useState<PageInfo>({page:1,limit:50,total:0,pages:0});

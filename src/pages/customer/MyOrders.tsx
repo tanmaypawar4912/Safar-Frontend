@@ -33,6 +33,7 @@ interface Booking {
   bookingCode: string;
   status: BookingStatus;
   paymentStatus?: string;
+  paymentMethod?: string;
   createdAt: string;
   vehicle?: { _id?: string; name?: string; capacityKg?: number } | string | null;
   pickup?: { address?: string };
@@ -52,7 +53,7 @@ interface BookingPageResponse {
 const PAGE_SIZE = 10;
 
 const formatPrice = (amount?: number | null) =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 })
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 })
     .format(typeof amount === "number" && Number.isFinite(amount) ? amount : 0);
 
 const formatDate = (value?: string) => {
@@ -258,7 +259,10 @@ export default function MyOrders() {
                         {vehicleLabel(booking)}
                         {booking.package?.description && <small className="lgp-muted-line">{booking.package.description}{typeof booking.package?.weightKg === "number" ? ` · ${booking.package.weightKg} kg` : ""}</small>}
                       </td>
-                      <td data-label="Amount"><strong>{formatPrice(fare)}</strong></td>
+                      <td data-label="Amount"><strong>{formatPrice(fare)}</strong>
+                        <small className="block mt-1 text-xs capitalize">
+                          {booking.paymentMethod === "cash_on_delivery" ? "COD" : booking.paymentMethod === "online" ? "Online" : "Payment"} · {booking.paymentStatus || "Unknown"}
+                        </small></td>
                       <td data-label="Status"><CustomerOrderStatus status={booking.status} /></td>
                       <td data-label="Date">{formatDate(booking.createdAt)}</td>
                       <td data-label="Action"><Link to={`/customer/orders/${booking._id}`} className={`lgp-chip ${isFinal ? "safar-order-view" : "safar-order-track"}`}>{isFinal ? "View" : "Track"}</Link></td>

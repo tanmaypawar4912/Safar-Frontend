@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 
 import api from "../../services/api";
+import BookingPaymentAction from "../../components/booking/BookingPaymentAction";
 import BookingLiveTracking from "../../components/booking/BookingLiveTracking";
 import "./BookingDetails.css";
 
@@ -57,6 +58,7 @@ interface Booking {
   bookingCode: string;
   status: BookingStatus;
   paymentStatus: string;
+  canResumePayment?: boolean;
   createdAt: string;
   updatedAt?: string;
   cancelledAt?: string | null;
@@ -315,6 +317,7 @@ function BookingDetails() {
     (left, right) => new Date(right.createdAt || 0).getTime() - new Date(left.createdAt || 0).getTime()
   );
   const visibleHistory = showAllUpdates ? history : history.slice(0, 3);
+  const finished = isCancelled || booking.status === "delivered";
   const fareLabel = booking.fare.finalFare == null ? "Estimated fare" : "Final fare";
   const fareAmount = formatPrice(booking.fare.finalFare ?? booking.fare.estimatedFare);
   const vehicleName = vehicle?.name || "Not available";
@@ -388,9 +391,15 @@ function BookingDetails() {
           </div>
         </section>
 
-        {/* First row: actual GPS map and the delivery route / assigned driver. */}
-        <div className="safar-booking-pair safar-booking-tracking-pair">
-          <BookingLiveTracking bookingId={booking._id} status={booking.status} />
+        {booking.canResumePayment && (
+          <BookingPaymentAction bookingId={booking._id} bookingCode={booking.bookingCode}
+            paymentMethod="online" paymentStatus={booking.paymentStatus}
+            amount={booking.fare.finalFare ?? booking.fare.estimatedFare}
+            onPaid={() => loadBooking(false)} />
+        )}
+
+        <div className={finished ? "safar-booking-finished" : "safar-booking-pair safar-booking-tracking-pair"}>
+          {!finished && <BookingLiveTracking bookingId={booking._id} status={booking.status} />}
 
           <div className="safar-booking-route-column">
             <section className="safar-booking-card safar-booking-route" aria-labelledby="safar-route-title">

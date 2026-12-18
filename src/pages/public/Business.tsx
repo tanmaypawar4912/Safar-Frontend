@@ -99,7 +99,7 @@ function Business() {
       setError(
         candidate.response?.data?.message ||
           (candidate.message === "Network Error"
-            ? "We could not reach LogiGo right now. Check the API is running and try again."
+            ? "We could not reach Safar right now. Check the API is running and try again."
             : "We could not submit your enquiry. Please review the details and try again.")
       );
     } finally {
@@ -118,7 +118,7 @@ function Business() {
 
           <div className="relative mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.96fr)] lg:items-start lg:gap-10 lg:px-8 lg:py-12">
             <div className="min-w-0 max-md:order-2 lg:sticky lg:top-8">
-              <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-orange-200"><Building2 size={14} /> LogiGo for business</span>
+              <span className="inline-flex items-center gap-2 rounded-full border border-orange-300/25 bg-orange-400/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-orange-200"><Building2 size={14} /> Safar for business</span>
               <h1 className="mt-5 max-w-2xl text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">Make business deliveries <span className="text-orange-300">simpler.</span></h1>
               <p className="mt-5 max-w-xl text-sm leading-7 text-slate-200 sm:text-base sm:leading-8">Tell us how your business moves goods. Share your delivery needs and request a conversation about a logistics setup that fits your operations.</p>
               <div className="mt-6 flex flex-wrap gap-2 text-xs font-semibold text-slate-100 sm:text-sm">
@@ -140,7 +140,7 @@ function Business() {
                 <article className="rounded-2xl border border-white/15 bg-[#203b2d]/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-sm sm:col-span-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-400/15 text-sky-300"><FileCheck2 size={21} /></span>
                   <h2 className="mt-3 text-base font-extrabold">One request to start</h2>
-                  <p className="mt-1.5 max-w-lg text-xs leading-5 text-slate-200">Submit your business enquiry. The request is saved for the LogiGo team to review; it does not create a company account, book a vehicle, or set up billing.</p>
+                  <p className="mt-1.5 max-w-lg text-xs leading-5 text-slate-200">Submit your business enquiry. The request is saved for the Safar team to review; it does not create a company account, book a vehicle, or set up billing.</p>
                 </article>
               </div>
 
@@ -194,7 +194,7 @@ function Business() {
                   <label className="block text-sm font-bold text-slate-700">Tell us about your requirements *<textarea className={`${inputClass} min-h-28 resize-y`} value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} required minLength={10} maxLength={2000} placeholder="Typical routes, load type, schedule, or any other details that help us understand your needs." /></label>
 
                   <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="max-w-sm text-xs leading-5 text-slate-500">Your enquiry is stored for the LogiGo team to review. Do not include payment credentials or sensitive personal documents.</p>
+                    <p className="max-w-sm text-xs leading-5 text-slate-500">Your enquiry is stored for the Safar team to review. Do not include payment credentials or sensitive personal documents.</p>
                     <button type="submit" disabled={submitting} className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto">{submitting ? "Submitting…" : "Submit business enquiry"}<ArrowRight size={17} /></button>
                   </div>
                 </form>
